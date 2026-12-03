@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """
-Fourth of four: runs the pooled bundle with several threads and checks that
+Fourth step: runs the pooled bundle with several threads and checks that
 nothing is lost.
 
 In MT each worker has its own pool, filled and flushed independently, and
@@ -11,9 +11,9 @@ EndOfRunAction. What this checks is that every hit still ends up with
 exactly the photons it asked for, and that the photons of one hit all carry
 that hit's own values.
 
-Event order and the Poisson draws differ between runs with different thread
-counts, so the two runs cannot be compared row by row. The invariants below
-hold regardless.
+Event order and the sampled photon counts differ between runs with different
+thread counts, so the two runs cannot be compared row by row. The invariants
+below hold regardless.
 """
 
 import shutil

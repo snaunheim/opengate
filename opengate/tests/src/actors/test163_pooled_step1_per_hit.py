@@ -2,12 +2,12 @@
 # -*- coding: utf-8 -*-
 
 """
-First of three: runs the PET ring with a bundle whose model takes one
-position per call, so the actor calls it once per hit.
+First step: runs the PET ring with a bundle whose model takes one position
+per call, so the actor calls it once per hit.
 
 test163_pooled_step3_compare.py compares this output with the pooled one.
 A separate script per run, since a SimulationEngine can only run once per
-process and a loaded TorchScript model cannot be pickled into a subprocess.
+process.
 """
 
 import shutil

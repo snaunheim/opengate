@@ -9,11 +9,12 @@ TORCH_AVAILABLE = importlib.util.find_spec("torch") is not None
 
 def make_torchscript_bundle(bundle_dir):
     """
-    Builds a TorchScript bundle in bundle_dir. The model
-    returns five columns - two position components, energy and time, plus a
-    constant depth declared in the manifest rather than produced by the model -
-    so the test exercises 'value' entries and a column count that differs from
-    the number of declared outputs.
+    Builds a TorchScript bundle in bundle_dir. The model returns five columns
+    (two position components, one direction component, energy and a delay).
+    The depth and the other two direction components are constants in the
+    manifest, and PostPosition is derived by the actor, so we test
+    'value' entries and a column count that differs from the number of
+    declared outputs.
 
     Only called if TORCH_AVAILABLE is True.
     """

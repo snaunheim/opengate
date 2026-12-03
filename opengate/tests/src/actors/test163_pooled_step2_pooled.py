@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """
-Second of three: runs the same PET ring with a bundle whose model takes one
+Second step: runs the same PET ring with a bundle whose model takes one
 conditioning entry per photon, so the actor pools hits until the batch is
 full before calling it.
 

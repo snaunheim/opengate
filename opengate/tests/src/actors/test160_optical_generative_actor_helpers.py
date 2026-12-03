@@ -26,16 +26,9 @@ MOCK_GENERATOR_OUTPUTS = [
 
 class FixedNMockGenerator:
     """
-    Deterministic mock generator for testing DigitizerOpticalGenerativeActor.
-
-    Called once per hit with the batch size n_photons determined by the actor
-    via Poisson sampling from edep * scintillation_yield. Returns n_photons
-    records as arrays — matching the interface a real GPU model would use.
-
-    Its seven columns are declared by MOCK_GENERATOR_OUTPUTS above.
-
-    generate_batch(x, y, z, time, n_photons)
-        -> (X, Y, dX, dY, dZ, Ekine, Time)  — each a numpy array of length n_photons
+    Mock generator for the tests. All photons of a hit get the x and y it was
+    called with, direction +z, 3 eV and a delay of 1 ns. The columns are
+    declared in MOCK_GENERATOR_OUTPUTS.
     """
 
     def __init__(self):
@@ -57,15 +50,11 @@ class FixedNMockGenerator:
 
 def check_output(output_root_path, hits_root_path):
     """
-    Read the actor output and verify:
-      1. Output has more rows than input hits (Poisson yield > 0 on average)
-      2. The GlobalTime column is positive throughout
-      3. SourceHitIndex never decreases within a contiguous block
-         (photons from the same hit share the same index value)
-    Returns True if all checks pass, False otherwise.
-
-    The columns carry the names of the GATE digi attributes the schema
-    declares, so the time column is GlobalTime, not Time.
+    Reads the actor output and checks that
+      1. there are more photon rows than hits,
+      2. GlobalTime is positive everywhere,
+      3. SourceHitIndex is the same within each contiguous block of photons.
+    Returns True if all checks pass.
     """
     import uproot
 

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """
-Third of three: compares the two outputs of steps 1 and 2 branch by branch.
+Third step: compares the two outputs of steps 1 and 2 branch by branch.
 
 Pooling batches photons from several hits, and several events, into one model
 call. The values that are constant per hit rather than per photon are the

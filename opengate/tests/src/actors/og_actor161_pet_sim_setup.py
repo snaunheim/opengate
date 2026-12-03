@@ -35,10 +35,10 @@ def create_simulation(paths, generator=None, n_modules=20, add_optical_generator
     # Each detector module contains a 3×3 array of BGO crystals (3×3×10 mm each).
     # The module face is 9×9 mm; crystals are 10 mm deep (radial direction).
     # Ring inner radius = 100 mm  →  circumference ≈ 628 mm
-    # Module arc width ≈ 10 mm (crystal depth in radial dir) → 20 modules fit comfortably.
+    # Each module is 9 mm wide along the ring → 20 modules fit comfortably.
     # ---------------------------------------------------------------------------
 
-    crystal_xy = 3 * mm  # transverse crystal size (x and z faces)
+    crystal_xy = 3 * mm  # crystal size along y and z (transverse, axial)
     crystal_z = 10 * mm  # crystal depth (radial direction)
     n_crystals_trans = 3  # crystals along transverse direction (y in module frame)
     n_crystals_axial = 3  # crystals along axial direction (z in module frame)
