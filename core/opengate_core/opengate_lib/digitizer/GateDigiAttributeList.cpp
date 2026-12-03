@@ -259,7 +259,8 @@ void GateDigiAttributeManager::InitializeAllDigiAttributes() {
         auto pos = step->GetPostStepPoint()->GetPosition();
         const auto depth = theTouchable->GetHistoryDepth();
         const auto parentIdx = (depth >= 1) ? (G4int)depth - 1 : 0;
-        theTouchable->GetHistory()->GetTransform(parentIdx).ApplyPointTransform(pos);
+        theTouchable->GetHistory()->GetTransform(parentIdx).ApplyPointTransform(
+            pos);
         att->Fill3Value(pos);
       });
 

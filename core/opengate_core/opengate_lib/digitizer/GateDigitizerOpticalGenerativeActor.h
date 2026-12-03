@@ -38,7 +38,8 @@ namespace py = pybind11;
    'outputs' for a plain generator object.
 */
 
-class GateDigitizerOpticalGenerativeActor : public GateVDigitizerWithOutputActor {
+class GateDigitizerOpticalGenerativeActor
+    : public GateVDigitizerWithOutputActor {
 
 public:
   // Callback called once per hit, or once per batch when pooling. Reads the
@@ -82,7 +83,7 @@ public:
     // input, set once per hit before calling fGenerator
     double x{}, y{}, z{};
     double time{};
-    long n{};  // number of photons asked for this hit
+    long n{}; // number of photons asked for this hit
 
     // pooled input, used instead of the scalars above when fPooling is set.
     // One entry per photon of the current call, fTargetBatch long except for
@@ -109,7 +110,7 @@ protected:
   // A slot is either a model column (fOutputColumnIndices >= 0, indexing into
   // fOutputColumns) or a constant (index < 0, value in fOutputConstants).
   std::vector<std::string> fOutputAttributeNames;
-  std::vector<std::string> fOutputComponents;  // "x", "y", "z" or "" (scalar)
+  std::vector<std::string> fOutputComponents; // "x", "y", "z" or "" (scalar)
   std::vector<int> fOutputColumnIndices;
   std::vector<double> fOutputConstants;
   // 1 = value is a delay relative to the hit's GlobalTime, 0 = absolute
@@ -134,7 +135,7 @@ protected:
   // One target per distinct attribute, resolved in DigitInitialize. A 'D'
   // attribute has one source, a '3' attribute exactly three (x, y, z).
   struct OutputSource {
-    int columnIndex{-1};  // < 0 means "use constant"
+    int columnIndex{-1}; // < 0 means "use constant"
     double constant{0.0};
     bool relativeToHit{false};
   };
@@ -142,7 +143,7 @@ protected:
     GateVDigiAttribute *attribute{};
     bool isVector{false};
     OutputSource scalar;
-    OutputSource components[3];  // x, y, z; only when isVector
+    OutputSource components[3]; // x, y, z; only when isVector
   };
   // The attributes filled straight from the model columns.
   std::vector<OutputTarget> fOutputTargets;
@@ -152,7 +153,7 @@ protected:
 
   struct FromHitTarget {
     GateVDigiAttribute *attribute{};
-    char type{};  // 'U' or 'I'
+    char type{}; // 'U' or 'I'
     // index into threadLocalT::fromHitInts, for an 'I' attribute
     int intSlot{-1};
   };
@@ -183,7 +184,7 @@ protected:
     // pool is flushed, which may be several events later.
     GateUniqueVolumeID::Pointer volumeID;
     const G4AffineTransform *worldFromModule{};
-    std::vector<int> fromHitInts;  // one per 'I' attribute, in target order
+    std::vector<int> fromHitInts; // one per 'I' attribute, in target order
     double sourceHitIndex{0.0};
   };
 

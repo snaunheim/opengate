@@ -55,9 +55,7 @@ def expected_efficiency(local):
 
 
 def create(paths, bundle_dir, name, n_modules, duration, scale):
-    sim, _, _ = create_simulation(
-        paths, generator=str(bundle_dir), n_modules=n_modules
-    )
+    sim, _, _ = create_simulation(paths, generator=str(bundle_dir), n_modules=n_modules)
     sim.random_seed = SEED
     sim.run_timing_intervals = [[0, duration]]
     sim.actor_manager.get_actor("Hits").output_filename = f"hits_{name}.root"

@@ -35,9 +35,7 @@ from og_actor161_pet_sim_setup import create_simulation
 
 
 def create_with_reader(paths, bundle_dir, flush):
-    sim, _, _ = create_simulation(
-        paths, generator=str(bundle_dir), n_modules=N_MODULES
-    )
+    sim, _, _ = create_simulation(paths, generator=str(bundle_dir), n_modules=N_MODULES)
     sim.random_seed = SEED
     sim.actor_manager.get_actor("Hits").output_filename = "hits_flush.root"
     og = sim.actor_manager.get_actor("SyntheticPhotons")
@@ -74,7 +72,9 @@ if __name__ == "__main__":
     _, og = create_with_reader(paths, bundle_dir, flush=False)
     try:
         og.resolve_and_validate_config()
-        print("FAIL: a reader of the pooled output was accepted without event_wise_pooled")
+        print(
+            "FAIL: a reader of the pooled output was accepted without event_wise_pooled"
+        )
         is_ok = False
     except Exception as e:
         if "event_wise_pooled" in str(e):

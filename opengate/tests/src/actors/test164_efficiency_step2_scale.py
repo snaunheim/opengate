@@ -41,9 +41,7 @@ if __name__ == "__main__":
     bundle_dir.mkdir(parents=True)
     make_vector_torchscript_bundle(bundle_dir, target_batch=4096)
 
-    sim, og = create(
-        paths, bundle_dir, "scale", 4, 0.05 * gate.g4_units.s, scale=SCALE
-    )
+    sim, og = create(paths, bundle_dir, "scale", 4, 0.05 * gate.g4_units.s, scale=SCALE)
     sim.run(start_new_process=False)
     counts, _, edep = read_counts(paths, "scale")
     mu = edep * og._scintillation_yield

@@ -782,7 +782,6 @@ class DigitizerOpticalGenerativeActor(
                 "Without a map it is the efficiency itself.",
             },
         ),
-
         "optical_properties_file": (
             Path(os.path.dirname(os.path.dirname(__file__)))
             / "data"
@@ -806,7 +805,6 @@ class DigitizerOpticalGenerativeActor(
                 "doc": "The memory consumed by the actor is minimized after having processed the specified amount of digis.",
             },
         ),
-
         "_output_attribute_names": ([], {"doc": "Internal, see 'outputs'."}),
         "_output_components": ([], {"doc": "Internal, see 'outputs'."}),
         "_output_column_indices": ([], {"doc": "Internal, see 'outputs'."}),
@@ -915,9 +913,7 @@ class DigitizerOpticalGenerativeActor(
             else:
                 self._scalar_target_batch = generator.target_batch
         elif self.user_info.outputs is None:
-            fatal(
-                f"Set 'outputs' to declare which GATE attribute each column returns."
-            )
+            fatal(f"Set 'outputs' to declare which GATE attribute each column returns.")
         else:
             # a plain generator object is always called with the whole hit
             outputs = validate_outputs(

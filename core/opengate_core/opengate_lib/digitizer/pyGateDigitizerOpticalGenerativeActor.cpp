@@ -17,8 +17,8 @@ namespace py = pybind11;
 #include "GateDigitizerOpticalGenerativeActor.h"
 
 // hands a pooled input to python as a numpy view, so the batch is not copied
-static py::array_t<double>
-ViewOf(GateDigitizerOpticalGenerativeActor &actor, std::vector<double> &v) {
+static py::array_t<double> ViewOf(GateDigitizerOpticalGenerativeActor &actor,
+                                  std::vector<double> &v) {
   return py::array_t<double>({static_cast<py::ssize_t>(v.size())},
                              {sizeof(double)}, v.data(), py::cast(&actor));
 }
@@ -35,8 +35,7 @@ using ColumnArray =
 void init_GateDigitizerOpticalGenerativeActor(py::module &m) {
 
   py::class_<GateDigitizerOpticalGenerativeActor,
-             std::unique_ptr<GateDigitizerOpticalGenerativeActor,
-                             py::nodelete>,
+             std::unique_ptr<GateDigitizerOpticalGenerativeActor, py::nodelete>,
              GateVDigitizerWithOutputActor>(
       m, "GateDigitizerOpticalGenerativeActor")
       .def(py::init<py::dict &>())
@@ -75,26 +74,22 @@ void init_GateDigitizerOpticalGenerativeActor(py::module &m) {
           [](GateDigitizerOpticalGenerativeActor &a, long v) { IO(a).n = v; })
 
       // pooled inputs, one entry per photon, used when the actor pools
-      .def_property_readonly(
-          "fInputXs",
-          [](GateDigitizerOpticalGenerativeActor &a) {
-            return ViewOf(a, IO(a).xs);
-          })
-      .def_property_readonly(
-          "fInputYs",
-          [](GateDigitizerOpticalGenerativeActor &a) {
-            return ViewOf(a, IO(a).ys);
-          })
-      .def_property_readonly(
-          "fInputZs",
-          [](GateDigitizerOpticalGenerativeActor &a) {
-            return ViewOf(a, IO(a).zs);
-          })
-      .def_property_readonly(
-          "fInputTimes",
-          [](GateDigitizerOpticalGenerativeActor &a) {
-            return ViewOf(a, IO(a).times);
-          })
+      .def_property_readonly("fInputXs",
+                             [](GateDigitizerOpticalGenerativeActor &a) {
+                               return ViewOf(a, IO(a).xs);
+                             })
+      .def_property_readonly("fInputYs",
+                             [](GateDigitizerOpticalGenerativeActor &a) {
+                               return ViewOf(a, IO(a).ys);
+                             })
+      .def_property_readonly("fInputZs",
+                             [](GateDigitizerOpticalGenerativeActor &a) {
+                               return ViewOf(a, IO(a).zs);
+                             })
+      .def_property_readonly("fInputTimes",
+                             [](GateDigitizerOpticalGenerativeActor &a) {
+                               return ViewOf(a, IO(a).times);
+                             })
 
       // outputs filled by Python, one column per model column of the
       // 'outputs' list, in that order. All columns share one length: at most

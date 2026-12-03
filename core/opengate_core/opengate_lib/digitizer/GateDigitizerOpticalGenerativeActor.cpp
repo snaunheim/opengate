@@ -101,9 +101,10 @@ void GateDigitizerOpticalGenerativeActor::SetEfficiencyMap(
 }
 
 void GateDigitizerOpticalGenerativeActor::StartSimulationAction() {
-  // Cannot use GateVDigitizerWithOutputActor::StartSimulationAction because it would
-  // copy the input attributes into the output collection. For this actor another scheme
-  // is needed since one input hit produces N synthetic particles with different attributes
+  // Cannot use GateVDigitizerWithOutputActor::StartSimulationAction because it
+  // would copy the input attributes into the output collection. For this actor
+  // another scheme is needed since one input hit produces N synthetic particles
+  // with different attributes
 
   auto *hcm = GateDigiCollectionManager::GetInstance();
   fInputDigiCollection = hcm->GetDigiCollection(fInputDigiCollectionName);
@@ -117,8 +118,9 @@ void GateDigitizerOpticalGenerativeActor::StartSimulationAction() {
   }
   fOutputDigiCollection->SetFilenameAndInitRoot(outputPath);
 
-  // One branch per distinct declared attribute, with the type GATE itself gives
-  // it (several slots may share one attribute, as the components of a 3-vector do).
+  // One branch per distinct declared attribute, with the type GATE itself
+  // gives it. Several slots may share one attribute, as the components of a
+  // 3-vector do.
   for (const auto &name : fOutputAttributeNames) {
     if (!fOutputDigiCollection->IsDigiAttributeExists(name))
       fOutputDigiCollection->InitDigiAttributeFromName(name);
@@ -136,7 +138,8 @@ void GateDigitizerOpticalGenerativeActor::StartSimulationAction() {
   // check required attributes on the input (raw Hits) collection
   CheckRequiredAttribute(fInputDigiCollection, "TotalEnergyDeposit");
   CheckRequiredAttribute(fInputDigiCollection, "GlobalTime");
-  // The exchanged reference frame is module-local (origin at the module iso-center)
+  // The exchanged reference frame is module-local, with the origin at the
+  // module iso-center
   CheckRequiredAttribute(fInputDigiCollection, "PostPositionLocalModule");
   // Only needed to invert the module-local transform for a derived output; a
   // manifest that declares none works without it.
@@ -153,7 +156,8 @@ void GateDigitizerOpticalGenerativeActor::DigitInitialize(
   // No filler is needed
   (void)attributes_not_in_filler;
 
-  // Must call this here since we bypass GateVDigitizerWithOutputActor::DigitInitialize
+  // Must call this here since we bypass
+  // GateVDigitizerWithOutputActor::DigitInitialize
   fOutputDigiCollection->RootInitializeTupleForWorker();
 
   // the attributes belong to the shared collection, so the schema is resolved
@@ -389,12 +393,11 @@ double GateDigitizerOpticalGenerativeActor::EfficiencyAt(
     for (int cy = 0; cy < 2; cy++)
       for (int cz = 0; cz < 2; cz++) {
         const double weight = (cx ? w[0] : 1. - w[0]) *
-                              (cy ? w[1] : 1. - w[1]) *
-                              (cz ? w[2] : 1. - w[2]);
+                              (cy ? w[1] : 1. - w[1]) * (cz ? w[2] : 1. - w[2]);
         if (weight > 0.)
           efficiency +=
-              weight * fEfficiencyValues[(i[0][cx] * ny + i[1][cy]) * nz +
-                                         i[2][cz]];
+              weight *
+              fEfficiencyValues[(i[0][cx] * ny + i[1][cy]) * nz + i[2][cz]];
       }
   return efficiency;
 }
@@ -508,7 +511,7 @@ void GateDigitizerOpticalGenerativeActor::FlushBatch(threadLocalT &l, long n) {
   {
     // see EndOfEventAction, pybind takes the gil itself
     // py::gil_scoped_acquire acquire;
-    fGenerator(this);  // reads the pooled input, fills the columns
+    fGenerator(this); // reads the pooled input, fills the columns
   }
   const long nRows = CheckOutputColumns(n);
   if (nRows != n) {
@@ -535,8 +538,7 @@ void GateDigitizerOpticalGenerativeActor::FlushBatch(threadLocalT &l, long n) {
 }
 
 void GateDigitizerOpticalGenerativeActor::FillPhotons(const PooledHit &hit,
-                                                      long offset,
-                                                      long nRows) {
+                                                      long offset, long nRows) {
   const auto &columns = GetGeneratorIO().columns;
   for (long i = offset; i < offset + nRows; ++i) {
     // kept so the world coordinates can be computed from it
@@ -547,8 +549,7 @@ void GateDigitizerOpticalGenerativeActor::FillPhotons(const PooledHit &hit,
         double v[3];
         for (int c = 0; c < 3; c++) {
           const auto &s = target.components[c];
-          v[c] = s.columnIndex < 0 ? s.constant
-                                   : columns[s.columnIndex][i];
+          v[c] = s.columnIndex < 0 ? s.constant : columns[s.columnIndex][i];
           if (s.relativeToHit)
             v[c] += hit.hitTime;
         }
@@ -558,8 +559,7 @@ void GateDigitizerOpticalGenerativeActor::FillPhotons(const PooledHit &hit,
         target.attribute->Fill3Value(value);
       } else {
         const auto &s = target.scalar;
-        double v =
-            s.columnIndex < 0 ? s.constant : columns[s.columnIndex][i];
+        double v = s.columnIndex < 0 ? s.constant : columns[s.columnIndex][i];
         if (s.relativeToHit)
           v += hit.hitTime;
         target.attribute->FillDValue(v);

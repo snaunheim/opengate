@@ -180,7 +180,9 @@ if __name__ == "__main__":
         # photons of one hit get different positions only through the noise
         n_y = len(np.unique(photons["PostPositionLocalModule_Y"]))
         ok = n > 0 and n_y > n_hits
-        print(f"{'OK' if ok else 'FAIL'}: {actor}, {n} photons of {n_hits} hits, {n_y} distinct y")
+        print(
+            f"{'OK' if ok else 'FAIL'}: {actor}, {n} photons of {n_hits} hits, {n_y} distinct y"
+        )
         is_ok &= ok
 
         ok = bitwise_equal(photons, a2[actor])
@@ -198,7 +200,9 @@ if __name__ == "__main__":
         is_ok &= ok
 
         ok = bitwise_equal(photons, opened[actor])
-        print(f"{'OK' if ok else 'FAIL'}: {actor}, opened bundle gives the same photons")
+        print(
+            f"{'OK' if ok else 'FAIL'}: {actor}, opened bundle gives the same photons"
+        )
         is_ok &= ok
 
     tu.test_ok(is_ok)

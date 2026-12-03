@@ -376,9 +376,7 @@ class GenerativeModelBundle:
                     "library it failed to open."
                 )
             else:
-                hint = (
-                    "this onnxruntime build has no CUDA provider."
-                )
+                hint = "this onnxruntime build has no CUDA provider."
             warning(
                 f"Generative model bundle '{self.bundle_path}' is running on the "
                 f"CPU: {hint}"
