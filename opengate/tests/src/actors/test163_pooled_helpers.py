@@ -3,9 +3,9 @@
 
 import uproot
 
-from og_actor109_pet_sim_setup import create_simulation
+from og_actor161_pet_sim_setup import create_simulation
 
-PATHS_FOLDER = "test113_generative_bundle_pooled"
+PATHS_FOLDER = "test163_generative_bundle_pooled"
 
 # both runs need the same primaries, otherwise there is nothing to compare
 SEED = 123456

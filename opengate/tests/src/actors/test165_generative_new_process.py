@@ -17,12 +17,12 @@ import opengate as gate
 import opengate.tests.utility as tu
 from opengate.contrib.optical.generative_bundle import GenerativeModelBundle
 
-from test112_generative_bundle_helpers import (
+from test162_generative_bundle_helpers import (
     TORCH_AVAILABLE,
     make_vector_torchscript_bundle,
 )
-from test113_pooled_helpers import read_tree
-from og_actor109_pet_sim_setup import create_simulation
+from test163_pooled_helpers import read_tree
+from og_actor161_pet_sim_setup import create_simulation
 
 
 def run_in_new_process(paths, bundle, name):
@@ -38,12 +38,12 @@ def run_in_new_process(paths, bundle, name):
 
 if __name__ == "__main__":
     paths = tu.get_default_test_paths(
-        __file__, output_folder="test116_generative_new_process"
+        __file__, output_folder="test165_generative_new_process"
     )
     paths.output.mkdir(parents=True, exist_ok=True)
 
     if not TORCH_AVAILABLE:
-        print("torch is not installed, skipping test116 (nothing to check).")
+        print("torch is not installed, skipping test165 (nothing to check).")
         tu.test_ok(True)
         raise SystemExit(0)
 

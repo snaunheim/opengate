@@ -18,8 +18,8 @@ import numpy as np
 import opengate as gate
 import opengate.tests.utility as tu
 
-from test112_generative_bundle_helpers import TORCH_AVAILABLE
-from test115_efficiency_helpers import (
+from test162_generative_bundle_helpers import TORCH_AVAILABLE
+from test164_efficiency_helpers import (
     PATHS_FOLDER,
     make_map_bundle,
     expected_efficiency,
@@ -34,7 +34,7 @@ if __name__ == "__main__":
     paths.output.mkdir(parents=True, exist_ok=True)
 
     if not TORCH_AVAILABLE:
-        print("torch is not installed, skipping test115 (nothing to check).")
+        print("torch is not installed, skipping test164 (nothing to check).")
         tu.test_ok(True)
         raise SystemExit(0)
 

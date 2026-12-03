@@ -25,7 +25,7 @@ SUPPORTED_INPUT_MODES = (INPUT_MODE_SCALAR, INPUT_MODE_VECTOR)
 DEFAULT_TARGET_BATCH = 50000
 
 # GATE's module-local frame (PostPositionLocalModule) is
-# (x=depth/radial, y=transverse, z=axial); see og_actor109_pet_sim_setup.py.
+# (x=depth/radial, y=transverse, z=axial); see og_actor161_pet_sim_setup.py.
 GATE_LOCAL_AXES = ("depth", "transverse", "axial")
 
 # Not a official g4_units name. Should be used for dimensionless quantities and

@@ -5,20 +5,20 @@ import shutil
 
 import opengate.tests.utility as tu
 
-from test112_generative_bundle_helpers import (
+from test162_generative_bundle_helpers import (
     TORCH_AVAILABLE,
     make_torchscript_bundle,
 )
-from og_actor108_sim_setup import create_simulation
+from og_actor160_sim_setup import create_simulation
 
 if __name__ == "__main__":
     paths = tu.get_default_test_paths(
-        __file__, output_folder="test112_generative_bundle_actor_integration"
+        __file__, output_folder="test162_generative_bundle_actor_integration"
     )
     paths.output.mkdir(parents=True, exist_ok=True)
 
     if not TORCH_AVAILABLE:
-        print("torch is not installed, skipping test112 (nothing to check).")
+        print("torch is not installed, skipping test162 (nothing to check).")
         tu.test_ok(True)
         raise SystemExit(0)
 
@@ -74,7 +74,7 @@ if __name__ == "__main__":
     # In this setup the module sits at the world origin with no rotation, so
     # the inverse transform is the identity and the two frames must agree
     # exactly. That pins down the transform without depending on a particular
-    # placement; test109's rotated ring exercises a non-trivial one.
+    # placement; test161's rotated ring exercises a non-trivial one.
     for axis in ("X", "Y", "Z"):
         world = arrays.get(f"PostPosition_{axis}")
         local = arrays.get(f"PostPositionLocalModule_{axis}")

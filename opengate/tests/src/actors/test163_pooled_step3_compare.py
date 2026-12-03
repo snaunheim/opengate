@@ -16,14 +16,14 @@ import numpy as np
 
 import opengate.tests.utility as tu
 
-from test112_generative_bundle_helpers import TORCH_AVAILABLE
-from test113_pooled_helpers import PATHS_FOLDER, read_tree
+from test162_generative_bundle_helpers import TORCH_AVAILABLE
+from test163_pooled_helpers import PATHS_FOLDER, read_tree
 
 if __name__ == "__main__":
     paths = tu.get_default_test_paths(__file__, output_folder=PATHS_FOLDER)
 
     if not TORCH_AVAILABLE:
-        print("torch is not installed, skipping test113 (nothing to check).")
+        print("torch is not installed, skipping test163 (nothing to check).")
         tu.test_ok(True)
         raise SystemExit(0)
 

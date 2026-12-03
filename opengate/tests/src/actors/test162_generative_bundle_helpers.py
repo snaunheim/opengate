@@ -99,7 +99,7 @@ def make_vector_torchscript_bundle(bundle_dir, target_batch=4096):
     Same model and same output schema as make_torchscript_bundle, but with
     per-photon conditioning, so the actor pools hits into one call. Both
     bundles produce the same photons for the same hits, which is what
-    test112 compares.
+    test162 compares.
 
     Only called if TORCH_AVAILABLE is True.
     """

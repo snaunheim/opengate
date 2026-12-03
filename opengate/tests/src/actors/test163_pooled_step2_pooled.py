@@ -13,11 +13,11 @@ import shutil
 
 import opengate.tests.utility as tu
 
-from test112_generative_bundle_helpers import (
+from test162_generative_bundle_helpers import (
     TORCH_AVAILABLE,
     make_vector_torchscript_bundle,
 )
-from test113_pooled_helpers import (
+from test163_pooled_helpers import (
     PATHS_FOLDER,
     SEED,
     N_MODULES,
@@ -30,7 +30,7 @@ if __name__ == "__main__":
     paths.output.mkdir(parents=True, exist_ok=True)
 
     if not TORCH_AVAILABLE:
-        print("torch is not installed, skipping test113 (nothing to check).")
+        print("torch is not installed, skipping test163 (nothing to check).")
         tu.test_ok(True)
         raise SystemExit(0)
 

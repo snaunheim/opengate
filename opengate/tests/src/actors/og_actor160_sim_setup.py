@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import opengate as gate
-from test108_optical_generative_actor_helpers import (
+from test160_optical_generative_actor_helpers import (
     FixedNMockGenerator,
     MOCK_GENERATOR_OUTPUTS,
 )
@@ -49,8 +49,8 @@ def create_simulation(paths, generator=None):
     source.direction.momentum = [0, 0, -1]
     source.position.translation = [0, 0, 25 * mm]
 
-    hits_filename = paths.output / "test108_hits.root"
-    output_filename = paths.output / "test108_optical.root"
+    hits_filename = paths.output / "test160_hits.root"
+    output_filename = paths.output / "test160_optical.root"
 
     hc = sim.add_actor("DigitizerHitsCollectionActor", "Hits")
     hc.attached_to = crystal.name

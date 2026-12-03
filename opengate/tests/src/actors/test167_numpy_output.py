@@ -15,7 +15,7 @@ import uproot
 import opengate as gate
 from opengate.tests import utility
 
-paths = utility.get_default_test_paths(__file__, output_folder="test150")
+paths = utility.get_default_test_paths(__file__, output_folder="test167")
 
 
 def create_simulation(fmt, number_of_threads):
@@ -58,7 +58,7 @@ def create_simulation(fmt, number_of_threads):
 
     hits = sim.add_actor("DigitizerHitsCollectionActor", "Hits")
     hits.attached_to = crystal
-    hits.output_filename = f"test150.{fmt}"
+    hits.output_filename = f"test167.{fmt}"
     hits.attributes = [
         "TotalEnergyDeposit",
         "PostPosition",
@@ -74,7 +74,7 @@ def create_simulation(fmt, number_of_threads):
     singles.attached_to = crystal
     singles.input_digi_collection = "Hits"
     singles.policy = "EnergyWinnerPosition"
-    singles.output_filename = f"test150.{fmt}"
+    singles.output_filename = f"test167.{fmt}"
 
     ew = sim.add_actor("DigitizerEnergyWindowsActor", "EnergyWindows")
     ew.attached_to = crystal
@@ -83,7 +83,7 @@ def create_simulation(fmt, number_of_threads):
         {"name": "scatter", "min": 114 * keV, "max": 126 * keV},
         {"name": "peak140", "min": 126 * keV, "max": 154.55 * keV},
     ]
-    ew.output_filename = f"test150_ew.{fmt}"
+    ew.output_filename = f"test167_ew.{fmt}"
 
     sim.run_timing_intervals = [[0, 0.3 * sec], [0.3 * sec, 1 * sec]]
     return sim
@@ -147,7 +147,7 @@ def check_output_file_path(sims):
     path = npy_hits.get_output_file_path()
     is_ok = (
         utility.print_test(
-            path.name == "test150.Hits.npy" and path.exists(),
+            path.name == "test167.Hits.npy" and path.exists(),
             f"numpy: get_output_file_path() is {path.name}",
         )
         and is_ok
@@ -155,7 +155,7 @@ def check_output_file_path(sims):
     path = npy_ew.get_output_file_path("peak140")
     is_ok = (
         utility.print_test(
-            path.name == "test150_ew.peak140.npy" and path.exists(),
+            path.name == "test167_ew.peak140.npy" and path.exists(),
             f"numpy: get_output_file_path('peak140') is {path.name}",
         )
         and is_ok
@@ -187,10 +187,10 @@ def check(number_of_threads):
 
     is_ok = check_output_file_path(sims)
     for tree_name, stem in [
-        ("Hits", "test150"),
-        ("Singles", "test150"),
-        ("scatter", "test150_ew"),
-        ("peak140", "test150_ew"),
+        ("Hits", "test167"),
+        ("Singles", "test167"),
+        ("scatter", "test167_ew"),
+        ("peak140", "test167_ew"),
     ]:
         npy_file = npy_dir / f"{stem}.{tree_name}.npy"
         is_ok = (
@@ -202,7 +202,7 @@ def check(number_of_threads):
                 and is_ok
             )
 
-    with open(npy_dir / "test150-Hits-metadata.json") as f:
+    with open(npy_dir / "test167-Hits-metadata.json") as f:
         metadata = json.load(f)
     is_ok = (
         utility.print_test(

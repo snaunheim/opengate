@@ -15,7 +15,7 @@ import uproot
 import opengate as gate
 from opengate.tests import utility
 
-paths = utility.get_default_test_paths(__file__, output_folder="test150_jobs")
+paths = utility.get_default_test_paths(__file__, output_folder="test167_jobs")
 
 
 def create_simulation(fmt, output_dir):
@@ -48,7 +48,7 @@ def create_simulation(fmt, output_dir):
     phsp = sim.add_actor("PhaseSpaceActor", "PhaseSpace")
     phsp.attached_to = sphere
     phsp.steps_to_store = "first"
-    phsp.output_filename = f"test150_phsp.{fmt}"
+    phsp.output_filename = f"test167_phsp.{fmt}"
     phsp.attributes = ["GlobalTime", "KineticEnergy", "EventID", "ParticleName"]
     phsp.keep_data_per_run = True
 
@@ -80,7 +80,7 @@ if __name__ == "__main__":
 
     merged = npy_phsp.get_output_file_path()
     is_ok = utility.print_test(
-        merged.name == "test150_phsp.PhaseSpace.npy" and merged.exists(),
+        merged.name == "test167_phsp.PhaseSpace.npy" and merged.exists(),
         f"merged file from get_output_file_path(): {merged.name}",
     )
 
@@ -124,7 +124,7 @@ if __name__ == "__main__":
         and is_ok
     )
 
-    metadata_path = npy_path.with_name("test150_phsp-PhaseSpace-metadata.json")
+    metadata_path = npy_path.with_name("test167_phsp-PhaseSpace-metadata.json")
     with open(metadata_path) as f:
         metadata = json.load(f)
     is_ok = (

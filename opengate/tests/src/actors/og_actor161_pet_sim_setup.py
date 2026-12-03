@@ -7,7 +7,7 @@ import sys
 import os
 
 sys.path.insert(0, os.path.dirname(__file__))
-from test108_optical_generative_actor_helpers import (
+from test160_optical_generative_actor_helpers import (
     FixedNMockGenerator,
     MOCK_GENERATOR_OUTPUTS,
 )
@@ -104,8 +104,8 @@ def create_simulation(paths, generator=None, n_modules=20, add_optical_generator
     source.direction.phi = [0, 360 * deg]
 
     # Hits collection on the BGO crystals
-    hits_filename = paths.output / "test109_hits.root"
-    output_filename = paths.output / "test109_optical.root"
+    hits_filename = paths.output / "test161_hits.root"
+    output_filename = paths.output / "test161_optical.root"
 
     hc = sim.add_actor("DigitizerHitsCollectionActor", "Hits")
     hc.attached_to = crystal.name

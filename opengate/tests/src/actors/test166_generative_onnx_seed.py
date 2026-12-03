@@ -21,8 +21,8 @@ import opengate as gate
 import opengate.tests.utility as tu
 from opengate.contrib.optical.generative_bundle import GenerativeModelBundle
 
-from test113_pooled_helpers import read_tree
-from og_actor109_pet_sim_setup import create_simulation
+from test163_pooled_helpers import read_tree
+from og_actor161_pet_sim_setup import create_simulation
 
 ORT_AVAILABLE = importlib.util.find_spec("onnxruntime") is not None
 ACTORS = ("SyntheticPhotons", "SyntheticPhotons2")
@@ -151,12 +151,12 @@ def bitwise_equal(a, b):
 
 if __name__ == "__main__":
     paths = tu.get_default_test_paths(
-        __file__, output_folder="test117_generative_onnx_seed"
+        __file__, output_folder="test166_generative_onnx_seed"
     )
     paths.output.mkdir(parents=True, exist_ok=True)
 
     if not ORT_AVAILABLE:
-        print("onnxruntime is not installed, skipping test117 (nothing to check).")
+        print("onnxruntime is not installed, skipping test166 (nothing to check).")
         tu.test_ok(True)
         raise SystemExit(0)
 
