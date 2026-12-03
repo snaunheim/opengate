@@ -164,7 +164,7 @@ Actors writing ROOT files, like the phase space actor and the digitizers, can wr
 
   phsp_actor1.output_filename = 'phsp1.npy'
 
-GATE then writes one numpy file per digi collection and adds the collection name to the filename, here ''phsp1.phsp_actor1.npy''. Each file holds a structured array with one row per entry, 3D vectors are split into three columns like in ROOT (e.g. ``Position_X``). Use ``get_output_file_path()`` to get the path of the file:
+GATE then writes one numpy file per digi collection and adds the collection name to the filename, here ``phsp1.phsp_actor1.npy``. Each file holds a structured array with one row per entry, 3D vectors are split into three columns like in ROOT (e.g. ``Position_X``). Use ``get_output_file_path()`` to get the path of the file:
 
 .. code-block:: python
 

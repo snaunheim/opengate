@@ -5,10 +5,10 @@ This document provides detailed information about the usage of the `DigitizerOpt
 Status: `schema_version: 3`.
 
 ## General Information about the Actor
-The `DigitizerOpticalGenerativeActor` aims to replace time-consuming optical photon tracking with a faster alternative based on generative AI models. Instead of tracking the particle through the sensitive volume until they reach a sensor surface (e.g., a SiPM), the model allows direct generation of individual optical photons being detected at the sensor. To do so, the model is conditioned on the spatial location an energy-deposition has occured inside the sensitive volume. In order to collect the relevant information about hits recorded in the senstive volume the `DigitizerHitsCollectionActor`can be used before the `DigitizerOpticalGenerativeActor`.
+The `DigitizerOpticalGenerativeActor` aims to replace time-consuming optical photon tracking with a faster alternative based on generative AI models. Instead of tracking the optical photons through the sensitive volume until they reach a sensor surface (e.g., a SiPM), the model allows direct generation of individual optical photons being detected at the sensor. To do so, the model is conditioned on the spatial location where an energy deposition has occurred inside the sensitive volume. In order to collect the relevant information about hits recorded in the sensitive volume the `DigitizerHitsCollectionActor` can be used before the `DigitizerOpticalGenerativeActor`.
 
 ### Reference Frame
-To correctly reproduce light-sharing characteristics and similar effects, a generative model typically replaces the optical photon transport of the whole detector, which might be an array of multiple scintillation crystals. The volume which encloses the whole detector is in the following text called module. Spatial postions that are exchanged between the model and the actor are given in the **module-local** frame, with the origin being in the iso-center of the module. For an array with N*N scintillation crystals and N being an odd-number, the module's iso-center therefore coincides with the iso-center of the central crystal. Even if the model represents a monolithic detector, the user needs to define the module volume which might be matching with the crystal volume. The reason is that the actor requires `PostPositionLocalModule`on its input collection in order to extract the condition forwarded to the model.
+To correctly reproduce light-sharing characteristics and similar effects, a generative model typically replaces the optical photon transport of the whole detector, which might be an array of multiple scintillation crystals. The volume which encloses the whole detector is in the following text called module. The actor takes the mother volume of the volume a hit is recorded in as the module, so the crystals have to be placed directly inside the module volume. Spatial positions that are exchanged between the model and the actor are given in the **module-local** frame, with the origin being in the iso-center of the module. For an array with N*N scintillation crystals and N being an odd number, the module's iso-center therefore coincides with the iso-center of the central crystal. Even if the model represents a monolithic detector, the user needs to define the module volume which might be matching with the crystal volume. The reason is that the actor requires `PostPositionLocalModule` on its input collection in order to extract the condition forwarded to the model.
 
 ### Number of Photons
 
@@ -24,13 +24,13 @@ With `input_mode: "scalar"` the model is called once per hit:
 
 | name | type | units | meaning |
 |---|---|---|---|
-| `x, y, z` | float | as declared in `coordinates.unit` | energy-deposition position, in the array-local frame, axis order and offset as declared in `coordinates` (see below) |
+| `x, y, z` | float | as declared in `coordinates.unit` | energy-deposition position, in the module-local frame, axis order and offset as declared in `coordinates` (see below) |
 | `time` | float | ns | global time of the energy deposition |
 | `n_photons` | int | n/a | number of photons of this hit, already sampled by the actor (and reduced by the efficiency map, if any); always ≥ 1 |
 
 A model that was never trained on timing information is allowed to ignore `time` internally, but the function signature must still accept it, the actor always passes five arguments.
 
-With `input_mode: "vector"` the actor collects photons and calls the model with exactly `target_batch` of them, so one call usually covers several hits and, since the pool is not emptied per event, several events. A hit can be split across two calls. Only the last call of a run is smaller. If another digitizer reads the actor's output, the actor's `event_wise_pooled` has to be set: the pool is then emptied at the end of every event, so that digitizer gets all photons of an event within that event:
+With `input_mode: "vector"` the model gets one entry per photon:
 
 | name | type | units | meaning |
 |---|---|---|---|
@@ -38,6 +38,8 @@ With `input_mode: "vector"` the actor collects photons and calls the model with 
 | `time` | 1-D float array | ns | one entry per photon, the global time of that hit |
 
 All four arrays have the same length, which is the batch size, so a separate `n_photons` is not passed. Output row `i` has to belong to input entry `i`, since that is how the actor assigns each photon back to its hit. For the same reason a vector-mode model has to return exactly one row per entry it was given and cannot drop photons.
+
+The actor collects photons and calls the model with exactly `target_batch` of them, so one call usually covers several hits and, since the pool is not emptied per event, several events. A hit can be split across two calls. Only the last call of a run is smaller. If another digitizer reads the actor's output, the actor's `event_wise_pooled` has to be set: the pool is then emptied at the end of every event, so that digitizer gets all photons of an event within that event.
 
 Pooling is what makes the batches large enough to use a GPU well. Measured on an RTX 5080 with an NSF model, the cost per photon stops dropping above roughly 50000 photons per call, while a typical hit produces a few thousand. Calling the model once per hit therefore spends about half the time on per-call overhead.
 
@@ -107,18 +109,18 @@ This is an example.
 
 **`schema_version`**: The current version is `3`.
 
-**`format`**: Needs to be either `"torchscript"` or `"onnx"`. It selects which loader is used. Attention: Only ONNX shipped models have been tested extensively so far.
+**`format`**: Needs to be either `"torchscript"` or `"onnx"`. It selects which loader is used. Attention: Only models shipped as ONNX have been tested extensively so far.
 
 **`model_file`**: Path to the model file, relative to the bundle root.
 
-**`outputs`**: Defines which quantites the model/actor produces. There might be additional quantites that are not directly generated by the model but derived from other outputs of the model. In general the model output might be a subset of the outputs defined here.
+**`outputs`**: Defines which quantities the model/actor produces. There might be additional quantities that are not directly generated by the model but derived from other outputs of the model. In general the model output might be a subset of the outputs defined here.
 
-**`coordinates`**: Defines the interpretation of position axis.
-- `axes_order`: Declares the permutation of `["depth", "transverse", "axial"]`. GATE's own module-local frame (`PostPositionLocalModule`) is `(x=depth, y=transverse, z=axial)`. If your model was trained with a different ordering, declare it (`["transverse", "axial", "depth"]`) and the actor will permute GATE's coordinates into that order before calling your model. `axes_order` describes only the input side, it has no effect on `outputs`.
+**`coordinates`**: Defines the interpretation of the position axes.
+- `axes_order`: Declares the permutation of `["depth", "transverse", "axial"]`. The actor reads GATE's module-local frame (`PostPositionLocalModule`) as `(x=depth, y=transverse, z=axial)`, so the module has to be built with these axes. If your model was trained with a different ordering, declare it (`["transverse", "axial", "depth"]`) and the actor will permute GATE's coordinates into that order before calling your model. `axes_order` describes only the input side, it has no effect on `outputs`.
 - `offset`: Origin offset in the model's own axis order and in `unit`, each meaning *the value added to that coordinate so that (0,0,0) lies at the module center*. A model whose depth axis starts at the sensor surface of a 10 mm deep module declares `-5.0` on its depth axis (or `-0.5` with `unit: "cm"`).
 - `unit`: The length unit the model expects its input coordinates in, as a name from `opengate.g4_units`. The actor converts the positions into this unit before calling the model.
 
-**`training`**: Descriptive metadata of the model that is being used. This is propably the first thing to cross check if the model's output doesn't match with prior physics expectation.
+**`training`**: Descriptive metadata of the model that is being used. This is probably the first thing to cross check if the model's output doesn't match with prior physics expectation.
 
 **`batch`**:
 - `input_mode`: Either `"scalar"` or `"vector"`, see the Inputs section. Required. `"vector"` is what allows the actor to pool photons from several hits into one call, which is the faster option; `"scalar"` keeps one call per hit.
@@ -149,24 +151,24 @@ Between the points, `interpolation` decides per axis: `"linear"` or `"nearest"`.
 | `offset` | no | added to the value, in the same unit as the quantity; see `coordinates.offset` for the sign convention |
 | `value` | no | a fixed value instead of a model column, see below |
 | `semantics` | no | currently only needed for time: `"absolute"` (default) or `"relative_to_hit"` |
-| `derived` | no | currently only needed for world coordinates: the actor computes this one itself, see below |
+| `derived` | no | `"world_from_module"` or `"from_hit"`: the actor computes or copies this one itself, see below |
 
 #### Units
 
-Each attribute needs to have a unit. The unit names are those of `opengate.g4_units`, scaling it performed by the actor so that the model can stay in the units it was trained on. Attributes without a unit should get the unit `1`. `offset` and `value` are given in the same unit as the quantity itself.
+Each attribute needs to have a unit. The unit names are those of `opengate.g4_units`, the scaling is performed by the actor so that the model can stay in the units it was trained on. Attributes without a unit should get the unit `1`. `offset` and `value` are given in the same unit as the quantity itself.
 
 #### Constant Attributes
 
-A model might not generate all the attributes needed, e.g., it generates only the x- and y-component (since the z-component is not of interest). To complete the 3-vector without having the model to generate constant values, there is the option to declare such an attribute with the `value` keyword.
+A model might not generate all the attributes needed, e.g., it generates only the x- and y-component (since the z-component is not of interest). To complete the 3-vector without the model having to generate constant values, there is the option to declare such an attribute with the `value` keyword.
 Attributes marked with `value` are not a model column and are not considered for the list order corresponding to the model's output order. Offsets are not applied to those attributes.
 
 #### Semantics
 
-This field currently only applies to the time attribute and declares whether the generated timestamps are return as sum of the initial hit timestamp and model's generated values (`relative_to_hit`), or if the the return is only the model's generated values (`absolute`).
+This field currently only applies to the time attribute and declares whether the generated timestamps are returned as sum of the initial hit timestamp and model's generated values (`relative_to_hit`), or if the return is only the model's generated values (`absolute`).
 
 #### Derived outputs (`derived`)
 
-Some outputs are needed, which are not directly generated by the model. Those attributes are marked with the `derived`keyword and take no `unit`, `component`, `value` or `offset`. The current version has two derivations defined.
+Some outputs are needed, which are not directly generated by the model. Those attributes are marked with the `derived` keyword and take no `unit`, `component`, `value` or `offset`. The current version has two derivations defined.
 
 ##### `"world_from_module"`
 
@@ -187,17 +189,14 @@ Two requirements are needed:
 
   The actor requires it only when a manifest actually declares a derived output, so manifests that do not are unaffected.
 
-
 ##### `"from_hit"`
 
-The optical output carries no unique identity of its own (e.g., what specific module was hit etc.) Every module writes into the same `PostPositionLocalModule` range, so without help the only way back to the module a photon came from is a join on the hits tree via `SourceHitIndex`. A `"from_hit"` entry copies an attribute of the source hit onto each of its photons:
+The optical output carries no unique identity of its own (e.g., which module was hit). Every module writes into the same `PostPositionLocalModule` range, so without help the only way back to the module a photon came from is a join on the hits tree via `SourceHitIndex`. A `"from_hit"` entry copies an attribute of the source hit onto each of its photons:
 
 ```json
 {"attribute": "PreStepUniqueVolumeID", "derived": "from_hit"}
 {"attribute": "EventID", "derived": "from_hit"}
 ```
-
-
 
 The attribute must be present on the **input** digi collection:
 
