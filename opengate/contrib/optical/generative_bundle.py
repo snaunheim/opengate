@@ -11,31 +11,30 @@ from opengate.utility import g4_units
 SUPPORTED_SCHEMA_VERSION = 3
 SUPPORTED_FORMATS = ("torchscript", "onnx")
 
-# How the model takes its conditioning. 'scalar' is the version 2 signature:
-# one position per call plus a carrier array whose length sets the batch size.
-# 'vector' takes one conditioning entry per photon, so a single call can cover
-# photons from several hits, which is what lets the actor fill the batches.
+# How the model takes its conditioning. 'scalar': one position per call plus a
+# carrier array whose length sets the batch size. 'vector': one conditioning
+# entry per photon, so a single call can cover photons from several hits,
+# which is what lets the actor fill the batches.
 INPUT_MODE_SCALAR = "scalar"
 INPUT_MODE_VECTOR = "vector"
 SUPPORTED_INPUT_MODES = (INPUT_MODE_SCALAR, INPUT_MODE_VECTOR)
 
-# photons per call in vector mode when the manifest does not state a target_batch.
-# measured on an RTX 5080: the cost per photon stops dropping above roughly
-# this many photons per call, a typical hit alone reaches half of it.
+# photons per call in vector mode when the manifest does not state a
+# target_batch, see docs/generative_bundle_contract.md
 DEFAULT_TARGET_BATCH = 50000
 
-# GATE's module-local frame (PostPositionLocalModule) is
-# (x=depth/radial, y=transverse, z=axial); see og_actor161_pet_sim_setup.py.
+# The axes of PostPositionLocalModule as the actor reads them: the module is
+# built with x along the depth (radial), y transverse and z axial, as in
+# og_actor161_pet_sim_setup.py.
 GATE_LOCAL_AXES = ("depth", "transverse", "axial")
 
-# Not a official g4_units name. Should be used for dimensionless quantities and
-# is used just as a scaling vector
+# unit name for dimensionless quantities (factor 1), not a g4_units name
 DIMENSIONLESS_UNIT = "1"
 
 VECTOR_COMPONENTS = ("x", "y", "z")
 
 # The world coordinates are not an output of the model, so they are derived
-# from an exisiting output.
+# from an existing output.
 MODULE_LOCAL_ATTRIBUTE = "PostPositionLocalModule"
 DERIVED_WORLD_FROM_MODULE = "world_from_module"
 
@@ -52,7 +51,7 @@ def unit_factor(unit, what, bundle_path):
     """
     The factor that converts a value given in 'unit' into GATE's internal
     units. '1' means dimensionless; every other name must be one g4_units
-    knows
+    knows.
     """
     if unit is None:
         fatal(
@@ -77,21 +76,14 @@ class GenerativeModelBundle:
     docs/generative_bundle_contract.md and exposes generate_batch() (scalar
     mode) and generate_pooled() (vector mode), so it can be used directly as
     the 'generator' of a DigitizerOpticalGenerativeActor.
-
-    All model loading (reading manifest.json, importing torch/onnxruntime,
-    deserializing the model file) happens once, here, in __init__ - or, with
-    defer_model_load=True, the manifest is validated in __init__ and the model
-    is deserialized later by load_model().
     """
 
     def __init__(self, bundle_path, defer_model_load=False):
         """
-        With defer_model_load=True, the manifest is read and validated but the
-        model itself is not deserialized, so no torch/onnxruntime import and no
-        GPU session happens yet. Call load_model() before generate_batch().
-        So we can validate a bundle's configuration early (e.g. in an
-        actor's resolve_and_validate_config) and have potential loading cost only when
-        the simulation actually starts.
+        The manifest is read and checked here. With defer_model_load=True the
+        model itself is not loaded yet (no torch/onnxruntime import, no GPU
+        session), so a bundle can be checked early and the loading cost only
+        comes when the simulation starts. Call load_model() before generating.
         """
         self.bundle_path = Path(bundle_path)
         self._zip = None
@@ -397,8 +389,8 @@ class GenerativeModelBundle:
 
     def expected_local_axes_order(self):
         """
-        Permutation of GATE's local axes (depth, transverse, axial) that the bundle expects, as indices in (x, y, z) of
-        PostPositionLocalModule, derived from manifest coordinates.axes_order.
+        The order in which the model expects GATE's local axes, as indices into
+        (x, y, z) of PostPositionLocalModule, from coordinates.axes_order.
         """
         axes_order = self.coordinates["axes_order"]
         return [GATE_LOCAL_AXES.index(name) for name in axes_order]
@@ -411,11 +403,10 @@ class GenerativeModelBundle:
 
     def expected_local_position_offset(self):
         """
-        The (dx, dy, dz) offset, in the model's own axis order, to apply to the
-        interaction position before handing it to the model.
-
-        coordinates.offset declares WHAT MUST BE ADDED to a model coordinate to
-        put (0,0,0) at the module iso-center.
+        The offset in mm, in the model's own axis order, that is added to the
+        interaction position before it is handed to the model. It is minus
+        coordinates.offset, which is what has to be added to a model coordinate
+        to put (0, 0, 0) at the module iso-center.
         """
         factor = self.coordinate_unit_factor()
         offset = self.coordinates.get("offset", [0.0, 0.0, 0.0])
@@ -534,7 +525,8 @@ class GenerativeModelBundle:
 
 def validate_outputs(outputs, bundle_path):
     """
-    Validate 'outputs' list against GATE's own digi attributes.
+    Checks an 'outputs' list against GATE's digi attributes and returns one
+    resolved dict per entry (column index, constant, unit factor, offset).
     """
     import opengate_core as g4
 
@@ -721,7 +713,7 @@ def validate_outputs(outputs, bundle_path):
             f"A bundle whose outputs are all constants does not need a model."
         )
 
-    # all three components of a 3-vector must be known because of the writing routine
+    # C++ writes a 3-vector as a whole, so all three components are needed
     for attribute, declared in seen_components.items():
         att_type = manager.GetDigiAttributeByName(attribute).GetDigiAttributeType()
         if att_type == "3" and declared != set(VECTOR_COMPONENTS):

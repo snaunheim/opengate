@@ -690,8 +690,8 @@ class DigitizerDeadTimeActor(DigitizerWithRootOutput, g4.GateDigitizerDeadTimeAc
         DigitizerBase.EndSimulationAction(self)
 
 
-# How a derivation reaches C++, which cannot be given the name. Must stay in
-# step with the codes GateDigitizerOpticalGenerativeActor.h documents.
+# 'derived' as C++ gets it, must match fDerived* in
+# GateDigitizerOpticalGenerativeActor.h
 _DERIVATION_CODES = {
     None: 0,
     DERIVED_WORLD_FROM_MODULE: 1,
@@ -703,34 +703,32 @@ class DigitizerOpticalGenerativeActor(
     DigitizerWithRootOutput, g4.GateDigitizerOpticalGenerativeActor
 ):
     """
-    Actor replaces step-wise optical photon tracking with a pluggable generative model that can synthesize optical photon-like
-    records in much shorter time. A GPU is in principle not required but highly recommended in order to see a performance gain.
-    The model is conditioned on the spatial coordinates (in the module-local frame) where a hit is recorded within a module.
-    Which quantities the model produces is declared in a bundle manifest's 'outputs' list (schema_version 3, see
-    docs/generative_bundle_contract.md).
+    Replaces optical photon tracking with a generative model. For every hit, the number of
+    scintillation photons is sampled as in G4Scintillation, and the model generates these
+    photons, conditioned on the hit position in the module-local frame. A GPU is not
+    required, but recommended.
 
-    The generator can be either:
-      - an object with a method generate_batch(x, y, z, time, n_photons) -> tuple of arrays, one per
-        declared model column, all of the same length. That length may be smaller than n_photons, since
-        photons that never reach the sensor produce no row. Such a generator has no manifest, so 'outputs'
-        must declare its schema. It is always called once per hit.
-      - a string/Path to a generative model bundle directory or zip, or an already opened GenerativeModelBundle, in which case
-        outputs, local_axes_order and local_position_offset are all auto-configured from the bundle's manifest.
-        The manifest's batch.input_mode decides how the model is called: 'scalar' once per hit, 'vector' with
-        the hits pooled into calls of exactly batch.target_batch photons, also across events unless
-        event_wise_pooled is set.
+    The generator is either a generative model bundle (path to a directory or zip, or an
+    opened GenerativeModelBundle, see docs/generative_bundle_contract.md) or an object
+    with generate_batch(x, y, z, time, n_photons).
 
-    If the bundle has an efficiency map, the number of photons per hit is reduced with a binomial draw before
-    the model is called.
+    A bundle sets outputs, local_axes_order and local_position_offset from its manifest.
+    Its batch.input_mode decides how the model is called: 'scalar' once per hit, 'vector'
+    with the photons of several hits pooled into calls of exactly batch.target_batch,
+    also across events unless event_wise_pooled is set.
 
-    For an ONNX bundle, the noise drawn inside the model is seeded from the GATE seed, so a run with one thread
-    on the same hardware gives the same photons again (see docs/generative_bundle_contract.md).
+    A plain object has no manifest, so 'outputs' must declare its columns. It is called
+    once per hit and returns one array per column, all of the same length, which may be
+    smaller than n_photons.
 
+    If the bundle has an efficiency map, the number of photons per hit is reduced with a
+    binomial draw before the model is called. For an ONNX bundle, the noise drawn in the
+    model is seeded from the GATE seed.
 
-    Input: a digi collection with at least TotalEnergyDeposit, PostPositionLocalModule and GlobalTime attributes (e.g. the output of a
-    DigitizerHitsCollectionActor
-    Output: a digi collection with the declared attributes plus SourceHitIndex (identifies the hit that produced each photon, unique across events and threads),
-    unless skip_attributes lists it.
+    Input: a digi collection with TotalEnergyDeposit, PostPositionLocalModule and
+    GlobalTime, e.g. from a DigitizerHitsCollectionActor.
+    Output: the declared attributes plus SourceHitIndex, which identifies the hit a photon
+    comes from (unless skip_attributes lists it).
     """
 
     user_info_defaults = {
@@ -751,19 +749,22 @@ class DigitizerOpticalGenerativeActor(
         "outputs": (
             None,
             {
-                "doc": "The output schema: a list of dicts declaring which GATE digi attribute each model column fills, in the order the model returns them, e.g. {'attribute': 'KineticEnergy', 'unit': 'eV'} or {'attribute': 'Direction', 'component': 'x', 'unit': '1'}. ",
+                "doc": "The output schema: a list of dicts declaring which GATE digi attribute each model column fills, in the order the model returns them, e.g. {'attribute': 'KineticEnergy', 'unit': 'eV'} or {'attribute': 'Direction', 'component': 'x', 'unit': '1'}. "
+                "Only for a plain generator object, a bundle declares it in its manifest.",
             },
         ),
         "local_axes_order": (
             [0, 1, 2],
             {
-                "doc": "Permutation of [0,1,2] applied to the module-local axes before they are passed to the generator.",
+                "doc": "Permutation of [0,1,2] applied to the module-local axes before they are passed to the generator. "
+                "A bundle sets it from its manifest.",
             },
         ),
         "local_position_offset": (
             [0.0, 0.0, 0.0],
             {
-                "doc": "Offset (dx, dy, dz) in mm added to the module-local PostPositionLocalModule coordinates before they are passed to the generator.",
+                "doc": "Offset in mm, one value per model axis (in the order after local_axes_order), added to the module-local position before it is passed to the generator. "
+                "A bundle sets it from its manifest.",
             },
         ),
         "event_wise_pooled": (
@@ -787,7 +788,8 @@ class DigitizerOpticalGenerativeActor(
             / "data"
             / "OpticalProperties.xml",
             {
-                "doc": "Path to the XML file containing optical material properties. Defaults to opengate/data/OpticalProperties.xml.",
+                "doc": "Path to the XML file containing optical material properties. Defaults to opengate/data/OpticalProperties.xml. "
+                "SCINTILLATIONYIELD and RESOLUTIONSCALE of the attached volume's material are read from it.",
                 "is_input_file": True,
             },
         ),
@@ -900,11 +902,9 @@ class DigitizerOpticalGenerativeActor(
         self._resolve_scintillation_yield()
 
     def _resolve_output_schema(self):
-        # Resolve the output schema
         generator = self.user_info.generator
         if isinstance(generator, GenerativeModelBundle):
             outputs = generator.resolved_outputs()
-            # a plain generator object is always called with the whole hit
             if generator.input_mode == INPUT_MODE_VECTOR:
                 # the model takes one conditioning entry per photon, so the
                 # actor can pool hits until the batch is full
@@ -919,6 +919,7 @@ class DigitizerOpticalGenerativeActor(
                 f"Set 'outputs' to declare which GATE attribute each column returns."
             )
         else:
+            # a plain generator object is always called with the whole hit
             outputs = validate_outputs(
                 self.user_info.outputs,
                 f"DigitizerOpticalGenerativeActor '{self.name}'",
