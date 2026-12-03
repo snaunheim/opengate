@@ -165,9 +165,9 @@ void GateDigitizerOpticalGenerativeActor::DigitInitialize(
   }
   fSchemaResolved = true;
 
-  // Solving the declared scheme. Slots are grouped by attribute,
-  // such that the components of a vector are together.
-  // EndOfEventAction then just goes through the list and calls Fill3Value/FillDValue
+  // Resolve the declared schema. Slots are grouped by attribute, so the
+  // components of a vector end up together and FillPhotons only goes through
+  // the list and calls Fill3Value/FillDValue.
   fOutputTargets.clear();
   fWorldFromModuleAttributes.clear();
   fFromHitTargets.clear();
@@ -215,7 +215,8 @@ void GateDigitizerOpticalGenerativeActor::DigitInitialize(
     }
   }
 
-  // Look up which target holds the module-local position, compare an int instead of a name.
+  // Look up which target holds the module-local position, so FillPhotons
+  // compares an index instead of a name.
   fModuleLocalTargetIndex = -1;
   for (size_t i = 0; i < fOutputTargets.size(); i++) {
     if (fOutputTargets[i].attribute->GetDigiAttributeName() ==
@@ -412,8 +413,8 @@ long GateDigitizerOpticalGenerativeActor::ReducePhotonCount(
 
 long GateDigitizerOpticalGenerativeActor::CheckOutputColumns(long nAsked) {
   const auto &columns = GetGeneratorIO().columns;
-  // The manifest does not state the number of features the model actually
-  // returns. A mismatch shifts the mapping, therefore stop.
+  // A wrong column count would shift every later column onto the wrong
+  // attribute, so stop.
   if (static_cast<int>(columns.size()) != fNumberOfModelColumns) {
     std::ostringstream oss;
     oss << "GateDigitizerOpticalGenerativeActor: the generator returned "
@@ -424,8 +425,8 @@ long GateDigitizerOpticalGenerativeActor::CheckOutputColumns(long nAsked) {
     Fatal(oss.str());
   }
 
-  // Column length between the features has to be the same, but can be lower
-  // than the N that were requested, because of geometric efficiency etc.
+  // All columns have the same length, which may be below the N asked for
+  // (e.g. photons that never reach the sensor).
   const long nRows =
       columns.empty() ? 0 : static_cast<long>(columns.front().size());
   for (const auto &column : columns) {
