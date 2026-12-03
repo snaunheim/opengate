@@ -2,12 +2,12 @@
 # -*- coding: utf-8 -*-
 
 """
-Fifth step: pooled with flush_every_event and a digitizer reading the output.
+Fifth step: event-wise pooled and a digitizer reading the output.
 
 A digitizer only sees what is written to its input during its own event. Pooled
 across events, it would get photons of other events and never see the batch
 flushed at the end of the run, so the actor must refuse such a reader unless
-flush_every_event is set. With it, the reader must get every photon, and every
+event_wise_pooled is set. With it, the reader must get every photon, and every
 photon must still belong to its own hit.
 
 The reader draws random numbers, so this run cannot be compared with step 1.
@@ -42,7 +42,7 @@ def create_with_reader(paths, bundle_dir, flush):
     sim.actor_manager.get_actor("Hits").output_filename = "hits_flush.root"
     og = sim.actor_manager.get_actor("SyntheticPhotons")
     og.output_filename = "pooled_flush.root"
-    og.flush_every_event = flush
+    og.event_wise_pooled = flush
     # keeps every row, so it must end up with exactly the photons it was given
     reader = sim.add_actor("DigitizerEfficiencyActor", "Reader")
     reader.attached_to = og.attached_to
@@ -70,17 +70,17 @@ if __name__ == "__main__":
 
     is_ok = True
 
-    # without flush_every_event the reader is refused before Geant4 starts
+    # without event_wise_pooled the reader is refused before Geant4 starts
     _, og = create_with_reader(paths, bundle_dir, flush=False)
     try:
         og.resolve_and_validate_config()
-        print("FAIL: a reader of the pooled output was accepted without flush_every_event")
+        print("FAIL: a reader of the pooled output was accepted without event_wise_pooled")
         is_ok = False
     except Exception as e:
-        if "flush_every_event" in str(e):
-            print(f"OK: a reader without flush_every_event raised a clear error: {e}")
+        if "event_wise_pooled" in str(e):
+            print(f"OK: a reader without event_wise_pooled raised a clear error: {e}")
         else:
-            print(f"FAIL: exception did not mention flush_every_event: {e}")
+            print(f"FAIL: exception did not mention event_wise_pooled: {e}")
             is_ok = False
 
     sim, _ = create_with_reader(paths, bundle_dir, flush=True)

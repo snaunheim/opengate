@@ -190,7 +190,7 @@ protected:
   bool fPooling{false};
   // empty the pool at the end of every event, so a digitizer reading this
   // output gets all photons of an event within that event
-  bool fFlushEveryEvent{false};
+  bool fEventWisePooled{false};
 
   // every thread numbers its hits from its own offset, so a SourceHitIndex
   // belongs to one hit

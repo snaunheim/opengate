@@ -718,7 +718,7 @@ class DigitizerOpticalGenerativeActor(
         outputs, local_axes_order and local_position_offset are all auto-configured from the bundle's manifest.
         The manifest's batch.input_mode decides how the model is called: 'scalar' once per hit, 'vector' with
         the hits pooled into calls of exactly batch.target_batch photons, also across events unless
-        flush_every_event is set.
+        event_wise_pooled is set.
 
     If the bundle has an efficiency map, the number of photons per hit is reduced with a binomial draw before
     the model is called.
@@ -766,11 +766,11 @@ class DigitizerOpticalGenerativeActor(
                 "doc": "Offset (dx, dy, dz) in mm added to the module-local PostPositionLocalModule coordinates before they are passed to the generator.",
             },
         ),
-        "flush_every_event": (
+        "event_wise_pooled": (
             False,
             {
-                "doc": "Pooled mode only: generate the photons left in the pool at the end of every event "
-                "instead of pooling across events. Required when another digitizer reads this actor's output, "
+                "doc": "Pooled mode only: pool the photons within each event instead of across events, "
+                "the pool is emptied at the end of every event. Required when another digitizer reads this actor's output, "
                 "since that digitizer only sees what is written during its own event. Smaller batches, so slower.",
             },
         ),
@@ -988,7 +988,7 @@ class DigitizerOpticalGenerativeActor(
     def _check_readers(self):
         # pooled across events, a reader would get photons of other events in
         # its slice and never see the batch flushed at the end of the run
-        if not self._pooled or self.user_info.flush_every_event:
+        if not self._pooled or self.user_info.event_wise_pooled:
             return
         readers = [
             a.name
@@ -1004,7 +1004,7 @@ class DigitizerOpticalGenerativeActor(
                 f"DigitizerOpticalGenerativeActor '{self.name}': {readers} read "
                 f"the output of this actor, but its bundle pools photons across "
                 f"events, so they would get photons of other events and miss the "
-                f"last batch of the run. Set flush_every_event=True."
+                f"last batch of the run. Set event_wise_pooled=True."
             )
 
     def _resolve_scintillation_yield(self):

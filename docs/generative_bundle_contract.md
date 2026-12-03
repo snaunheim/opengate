@@ -30,7 +30,7 @@ With `input_mode: "scalar"` the model is called once per hit:
 
 A model that was never trained on timing information is allowed to ignore `time` internally, but the function signature must still accept it, the actor always passes five arguments.
 
-With `input_mode: "vector"` the actor collects photons and calls the model with exactly `target_batch` of them, so one call usually covers several hits and, since the pool is not emptied per event, several events. A hit can be split across two calls. Only the last call of a run is smaller. If another digitizer reads the actor's output, the actor's `flush_every_event` has to be set: the pool is then emptied at the end of every event, so that digitizer gets all photons of an event within that event:
+With `input_mode: "vector"` the actor collects photons and calls the model with exactly `target_batch` of them, so one call usually covers several hits and, since the pool is not emptied per event, several events. A hit can be split across two calls. Only the last call of a run is smaller. If another digitizer reads the actor's output, the actor's `event_wise_pooled` has to be set: the pool is then emptied at the end of every event, so that digitizer gets all photons of an event within that event:
 
 | name | type | units | meaning |
 |---|---|---|---|
@@ -53,7 +53,7 @@ The hits, the photon counts and the efficiency draws come from Geant4's generato
 
 This only holds for:
 - the same hardware, execution provider and onnxruntime version. CPU and CUDA give different photons for the same seed.
-- the same batches. Pooled and `flush_every_event` cut the photons into different calls and so give different photons, as does another `target_batch`.
+- the same batches. Pooled and event-wise pooled cut the photons into different calls and so give different photons, as does another `target_batch`.
 - one thread. With several threads the workers call the model in a different order every run. That works, but is not reproducible.
 
 onnxruntime has one generator per process. Each actor derives its own seed from the GATE seed and its name, so two actors get different noise, and a renamed actor gets other noise. On CUDA, all actors draw from the one generator in the order of their calls, which is fixed with one thread. The seed is set once per simulation, so the noise continues across runs. Every split job has its own GATE seed and so its own noise.

@@ -39,7 +39,7 @@ void GateDigitizerOpticalGenerativeActor::InitializeUserInfo(
 
   fTargetBatch = DictGetInt(user_info, "_target_batch");
   fPooling = fTargetBatch > 0;
-  fFlushEveryEvent = DictGetBool(user_info, "flush_every_event");
+  fEventWisePooled = DictGetBool(user_info, "event_wise_pooled");
   // python allows only SourceHitIndex in skip_attributes
   fWriteSourceHitIndex =
       std::find(fUserSkipDigiAttributeNames.begin(),
@@ -336,7 +336,7 @@ void GateDigitizerOpticalGenerativeActor::EndOfEventAction(
   }
 
   // nothing of this event may wait in the pool for a digitizer reading it
-  if (fPooling && fFlushEveryEvent)
+  if (fPooling && fEventWisePooled)
     FlushBatch(l, l.pooledPhotons);
 }
 
