@@ -3,6 +3,9 @@
 
 import shutil
 
+import numpy as np
+import uproot
+
 import opengate.tests.utility as tu
 
 from test162_generative_bundle_helpers import (
@@ -27,16 +30,14 @@ if __name__ == "__main__":
     # --- actor integration: a bundle, end to end ------------------------
     # Exercises constant 'value' entries, declared units and a model column
     # count that differs from the number of declared outputs.
-    bundle_dir_v2 = paths.output / "bundle_actor"
-    if bundle_dir_v2.exists():
-        shutil.rmtree(bundle_dir_v2)
-    bundle_dir_v2.mkdir(parents=True)
-    make_torchscript_bundle(bundle_dir_v2)
+    bundle_dir = paths.output / "bundle_actor"
+    if bundle_dir.exists():
+        shutil.rmtree(bundle_dir)
+    bundle_dir.mkdir(parents=True)
+    make_torchscript_bundle(bundle_dir)
 
-    sim, hits_path, output_path = create_simulation(paths, generator=str(bundle_dir_v2))
+    sim, hits_path, output_path = create_simulation(paths, generator=str(bundle_dir))
     sim.run(start_new_process=False)
-    import numpy as np
-    import uproot
 
     with uproot.open(output_path) as f:
         tree = f[list(f.keys())[0]]
@@ -111,7 +112,7 @@ if __name__ == "__main__":
     # (checked against the actor's configuration phase, since a GATE
     # SimulationEngine can only run once per process; this is also the phase
     # in which a real run would reject the contradiction, before Geant4 starts)
-    sim2, _, _ = create_simulation(paths, generator=str(bundle_dir_v2))
+    sim2, _, _ = create_simulation(paths, generator=str(bundle_dir))
     og2 = sim2.actor_manager.get_actor("SyntheticPhotons")
     # contradicts the bundle's [0, 1, 2]; also not the default, which would be
     # indistinguishable from not having set it at all

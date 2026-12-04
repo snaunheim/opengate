@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import numpy as np
+import uproot
 
 # The schema FixedNMockGenerator's seven columns fill, in the order it returns
 # them. A generator object has no manifest, so the actor's 'outputs' has to say
@@ -56,8 +57,6 @@ def check_output(output_root_path, hits_root_path):
       3. SourceHitIndex is the same within each contiguous block of photons.
     Returns True if all checks pass.
     """
-    import uproot
-
     ok = True
 
     with uproot.open(output_root_path) as f:

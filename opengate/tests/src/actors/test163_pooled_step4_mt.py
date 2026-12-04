@@ -19,6 +19,7 @@ below hold regardless.
 import shutil
 
 import numpy as np
+import uproot
 
 import opengate.tests.utility as tu
 
@@ -98,8 +99,6 @@ if __name__ == "__main__":
     out, hits_out = run_mt(
         paths, bundle_dir, "pooled_mt.root", "hits_mt.root", SEED, N_THREADS
     )
-
-    import uproot
 
     with uproot.open(out) as f:
         arrays = f[list(f.keys())[0]].arrays(library="np")
