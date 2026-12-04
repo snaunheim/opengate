@@ -563,12 +563,20 @@ def validate_outputs(outputs, bundle_path):
             ("D", "3", "U", "I") if derived == DERIVED_FROM_HIT else ("D", "3")
         )
         if att_type not in allowed_types:
+            if derived == DERIVED_FROM_HIT:
+                why = (
+                    f"Only {list(FROM_HIT_ATTRIBUTES)} can be carried over from "
+                    f"the hit that produced the photon."
+                )
+            else:
+                why = (
+                    "A generative model produces floating point numbers, so only "
+                    "attributes of type 'D' (double) and '3' (3-vector) can be "
+                    "filled from a model output."
+                )
             fatal(
                 f"Generative model bundle '{bundle_path}': {where} declares "
-                f"attribute={attribute!r}, whose type is '{att_type}'. A "
-                f"generative model produces floating point numbers, so only "
-                f"attributes of type 'D' (double) and '3' (3-vector) can be "
-                f"filled from a model output."
+                f"attribute={attribute!r}, whose type is '{att_type}'. {why}"
             )
 
         # A derived output is computed by the actor from another declared
