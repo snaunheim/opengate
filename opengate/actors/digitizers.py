@@ -879,6 +879,13 @@ class DigitizerOpticalGenerativeActor(
         # Resolve the output schema and hand it to C++ as flat vectors.
         self._resolve_output_schema()
 
+        if self.user_info.event_wise_pooled and not self._pooled:
+            self.warn_user(
+                f"DigitizerOpticalGenerativeActor '{self.name}': event_wise_pooled "
+                f"has no effect, since the generator is called once per hit and "
+                f"does not pool. Only a bundle with input_mode 'vector' pools."
+            )
+
         # C++ only knows how to leave out SourceHitIndex
         others = [a for a in self.user_info.skip_attributes if a != "SourceHitIndex"]
         if others:

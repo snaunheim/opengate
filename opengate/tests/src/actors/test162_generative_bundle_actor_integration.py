@@ -128,4 +128,16 @@ if __name__ == "__main__":
             print(f"FAIL: exception did not mention local_axes_order: {e}")
             is_ok = False
 
+    # --- event_wise_pooled without pooling gives a warning ---------------
+    # A plain generator object is called once per hit, so there is no pool.
+    sim3, _, _ = create_simulation(paths)
+    og3 = sim3.actor_manager.get_actor("SyntheticPhotons")
+    og3.event_wise_pooled = True
+    og3.resolve_and_validate_config()
+    if any("event_wise_pooled" in w for w in sim3.warnings):
+        print("OK: event_wise_pooled without pooling gives a warning")
+    else:
+        print("FAIL: no warning for event_wise_pooled without pooling")
+        is_ok = False
+
     tu.test_ok(is_ok)
