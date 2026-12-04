@@ -313,12 +313,9 @@ void GateDigitizerOpticalGenerativeActor::EndOfEventAction(
         io.time = *l.time;
         io.n = N;
 
-        {
-          // the generator is python, pybind's std::function wrapper takes
-          // the gil itself (pybind11/functional.h)
-          // py::gil_scoped_acquire acquire;
-          fGenerator(this); // fills io.columns, one vector per model column
-        }
+        // the generator is python, pybind's std::function wrapper takes the
+        // gil itself (pybind11/functional.h)
+        fGenerator(this); // fills io.columns, one vector per model column
 
         const long nRows = CheckOutputColumns(N);
 
@@ -508,11 +505,8 @@ void GateDigitizerOpticalGenerativeActor::FlushBatch(threadLocalT &l, long n) {
     left -= k;
   }
 
-  {
-    // see EndOfEventAction, pybind takes the gil itself
-    // py::gil_scoped_acquire acquire;
-    fGenerator(this); // reads the pooled input, fills the columns
-  }
+  // see EndOfEventAction, pybind takes the gil itself
+  fGenerator(this); // reads the pooled input, fills the columns
   const long nRows = CheckOutputColumns(n);
   if (nRows != n) {
     // a pooled call has no way to tell which hit a dropped photon came from,
