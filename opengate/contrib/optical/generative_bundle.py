@@ -330,7 +330,6 @@ class GenerativeModelBundle:
                 f"Generative model bundle '{self.bundle_path}' requires torch "
                 f"(format='torchscript'), but torch is not installed."
             )
-        import io
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
         if device == "cpu":
