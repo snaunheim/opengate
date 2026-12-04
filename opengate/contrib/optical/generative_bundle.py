@@ -47,22 +47,20 @@ SUPPORTED_DERIVATIONS = (DERIVED_WORLD_FROM_MODULE, DERIVED_FROM_HIT)
 SUPPORTED_INTERPOLATIONS = ("nearest", "linear")
 
 
-def unit_factor(unit, what, bundle_path):
+def unit_factor(unit, what, owner):
     """
     The factor that converts a value given in 'unit' into GATE's internal
     units. '1' means dimensionless; every other name must be one g4_units
-    knows.
+    knows. owner starts every error message, e.g. "Generative model bundle
+    '<path>'".
     """
     if unit is None:
-        fatal(
-            f"Generative model bundle '{bundle_path}': {what} does not declare "
-            f"a 'unit'."
-        )
+        fatal(f"{owner}: {what} does not declare a 'unit'.")
     if unit == DIMENSIONLESS_UNIT:
         return 1.0
     if unit not in g4_units:
         fatal(
-            f"Generative model bundle '{bundle_path}': {what} declares "
+            f"{owner}: {what} declares "
             f"unit={unit!r}, which is not a unit GATE knows. Use a name from "
             f"opengate.g4_units (e.g. 'mm', 'ns', 'eV', 'MeV'), or "
             f"'{DIMENSIONLESS_UNIT}' for a dimensionless quantity."
@@ -91,7 +89,9 @@ class GenerativeModelBundle:
         self._validate_manifest()
         self.format = self.manifest["format"]
         self.coordinates = self.manifest["coordinates"]
-        self.outputs = validate_outputs(self.manifest["outputs"], self.bundle_path)
+        self.outputs = validate_outputs(
+            self.manifest["outputs"], f"Generative model bundle '{self.bundle_path}'"
+        )
         # small, so it is read and checked here even when the model is deferred
         self.efficiency = self._load_efficiency()
         self._model = None if defer_model_load else self._load_model()
@@ -193,7 +193,9 @@ class GenerativeModelBundle:
                 f"permutation of ['depth', 'transverse', 'axial']."
             )
         unit_factor(
-            self.manifest["coordinates"].get("unit"), "coordinates", self.bundle_path
+            self.manifest["coordinates"].get("unit"),
+            "coordinates",
+            f"Generative model bundle '{self.bundle_path}'",
         )
         offset = self.manifest["coordinates"].get("offset", [0.0, 0.0, 0.0])
         if len(offset) != 3:
@@ -395,7 +397,9 @@ class GenerativeModelBundle:
     def coordinate_unit_factor(self):
         """How many GATE length units (mm) one unit of coordinates.unit is."""
         return unit_factor(
-            self.coordinates.get("unit"), "coordinates", self.bundle_path
+            self.coordinates.get("unit"),
+            "coordinates",
+            f"Generative model bundle '{self.bundle_path}'",
         )
 
     def expected_local_position_offset(self):
@@ -520,16 +524,17 @@ class GenerativeModelBundle:
         return tuple(np.asarray(o, dtype=np.float64) for o in outputs)
 
 
-def validate_outputs(outputs, bundle_path):
+def validate_outputs(outputs, owner):
     """
     Checks an 'outputs' list against GATE's digi attributes and returns one
     resolved dict per entry (column index, constant, unit factor, offset).
+    owner names the bundle or the actor at the start of every error message.
     """
     import opengate_core as g4
 
     if not isinstance(outputs, (list, tuple)) or len(outputs) == 0:
         fatal(
-            f"Generative model bundle '{bundle_path}': 'outputs' must be a "
+            f"{owner}: 'outputs' must be a "
             f"non-empty list of declared output attributes."
         )
 
@@ -544,13 +549,10 @@ def validate_outputs(outputs, bundle_path):
         where = f"outputs[{i}]"
         attribute = entry.get("attribute")
         if attribute is None:
-            fatal(
-                f"Generative model bundle '{bundle_path}': {where} is missing "
-                f"the required field 'attribute'."
-            )
+            fatal(f"{owner}: {where} is missing the required field 'attribute'.")
         if attribute not in available:
             fatal(
-                f"Generative model bundle '{bundle_path}': {where} declares "
+                f"{owner}: {where} declares "
                 f"attribute={attribute!r}, which is not a GATE digi attribute. "
                 f"See GateDigiAttributeManager for the available names."
             )
@@ -575,7 +577,7 @@ def validate_outputs(outputs, bundle_path):
                     "filled from a model output."
                 )
             fatal(
-                f"Generative model bundle '{bundle_path}': {where} declares "
+                f"{owner}: {where} declares "
                 f"attribute={attribute!r}, whose type is '{att_type}'. {why}"
             )
 
@@ -584,35 +586,35 @@ def validate_outputs(outputs, bundle_path):
         if derived is not None:
             if derived not in SUPPORTED_DERIVATIONS:
                 fatal(
-                    f"Generative model bundle '{bundle_path}': {where} declares "
+                    f"{owner}: {where} declares "
                     f"derived={derived!r}, which is not a derivation this "
                     f"version knows. Supported: {list(SUPPORTED_DERIVATIONS)}."
                 )
             for forbidden in ("value", "offset", "component", "unit"):
                 if forbidden in entry:
                     fatal(
-                        f"Generative model bundle '{bundle_path}': {where} "
+                        f"{owner}: {where} "
                         f"declares both 'derived' and {forbidden!r}. A derived "
                         f"output is computed by the actor from another "
                         f"attribute, so it takes no {forbidden}."
                     )
             if derived == DERIVED_WORLD_FROM_MODULE and att_type != "3":
                 fatal(
-                    f"Generative model bundle '{bundle_path}': {where} declares "
+                    f"{owner}: {where} declares "
                     f"derived={derived!r} on attribute {attribute!r}, whose "
                     f"type is '{att_type}'. A derived position must be a "
                     f"3-vector attribute."
                 )
             if derived == DERIVED_FROM_HIT and attribute not in FROM_HIT_ATTRIBUTES:
                 fatal(
-                    f"Generative model bundle '{bundle_path}': {where} declares "
+                    f"{owner}: {where} declares "
                     f"derived={DERIVED_FROM_HIT!r} on attribute {attribute!r}. "
                     f"Only {list(FROM_HIT_ATTRIBUTES)} can be carried over from "
                     f"the hit that produced the photon."
                 )
             if attribute in seen_components:
                 fatal(
-                    f"Generative model bundle '{bundle_path}': {where} declares "
+                    f"{owner}: {where} declares "
                     f"attribute {attribute!r} a second time. Each output can be "
                     f"filled only once."
                 )
@@ -639,14 +641,14 @@ def validate_outputs(outputs, bundle_path):
         if att_type == "3":
             if component not in VECTOR_COMPONENTS:
                 fatal(
-                    f"Generative model bundle '{bundle_path}': {where} declares "
+                    f"{owner}: {where} declares "
                     f"the 3-vector attribute {attribute!r} but "
                     f"component={component!r}; expected one of "
                     f"{list(VECTOR_COMPONENTS)}."
                 )
         elif component is not None:
             fatal(
-                f"Generative model bundle '{bundle_path}': {where} declares "
+                f"{owner}: {where} declares "
                 f"component={component!r} for {attribute!r}, which is a scalar "
                 f"attribute, not a 3-vector."
             )
@@ -660,7 +662,7 @@ def validate_outputs(outputs, bundle_path):
                 else f"attribute {attribute!r}"
             )
             fatal(
-                f"Generative model bundle '{bundle_path}': {where} declares "
+                f"{owner}: {where} declares "
                 f"{label} a second time. Each output can be filled only once."
             )
         declared.add(key)
@@ -669,7 +671,7 @@ def validate_outputs(outputs, bundle_path):
         has_offset = "offset" in entry
         if has_value and has_offset:
             fatal(
-                f"Generative model bundle '{bundle_path}': {where} declares "
+                f"{owner}: {where} declares "
                 f"both 'value' and 'offset'. A constant is already given in "
                 f"the GATE frame, so no offset applies to it."
             )
@@ -677,19 +679,19 @@ def validate_outputs(outputs, bundle_path):
         semantics = entry.get("semantics", "absolute")
         if semantics not in ("absolute", "relative_to_hit"):
             fatal(
-                f"Generative model bundle '{bundle_path}': {where} declares "
+                f"{owner}: {where} declares "
                 f"semantics={semantics!r}; expected 'absolute' or "
                 f"'relative_to_hit'."
             )
         if semantics == "relative_to_hit" and "Time" not in attribute:
             fatal(
-                f"Generative model bundle '{bundle_path}': {where} declares "
+                f"{owner}: {where} declares "
                 f"semantics='relative_to_hit' on attribute {attribute!r}, "
                 f"which is not a time. Only a time can be a delay relative to "
                 f"the hit."
             )
 
-        factor = unit_factor(entry.get("unit"), where, bundle_path)
+        factor = unit_factor(entry.get("unit"), where, owner)
 
         resolved_entry = {
             "attribute": attribute,
@@ -713,7 +715,7 @@ def validate_outputs(outputs, bundle_path):
 
     if column_index == 0:
         fatal(
-            f"Generative model bundle '{bundle_path}': every entry in 'outputs' "
+            f"{owner}: every entry in 'outputs' "
             f"declares a constant 'value', so no model column is read at all. "
             f"A bundle whose outputs are all constants does not need a model."
         )
@@ -724,7 +726,7 @@ def validate_outputs(outputs, bundle_path):
         if att_type == "3" and declared != set(VECTOR_COMPONENTS):
             missing = sorted(set(VECTOR_COMPONENTS) - declared)
             fatal(
-                f"Generative model bundle '{bundle_path}': the 3-vector "
+                f"{owner}: the 3-vector "
                 f"attribute {attribute!r} is missing the component(s) "
                 f"{missing}. All three must be defined either by a model column "
                 f"or by a constant 'value'."
@@ -736,7 +738,7 @@ def validate_outputs(outputs, bundle_path):
     if any(e["derived"] == DERIVED_WORLD_FROM_MODULE for e in resolved):
         if MODULE_LOCAL_ATTRIBUTE not in seen_components:
             fatal(
-                f"Generative model bundle '{bundle_path}': an output declares "
+                f"{owner}: an output declares "
                 f"derived={DERIVED_WORLD_FROM_MODULE!r}, which is computed from "
                 f"{MODULE_LOCAL_ATTRIBUTE!r}, but that attribute is not part of "
                 f"the outputs. Declare its three components as well."
