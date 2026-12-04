@@ -4,6 +4,8 @@
 import numpy as np
 import uproot
 
+from opengate.utility import g4_units
+
 # The schema FixedNMockGenerator's seven columns fill, in the order it returns
 # them. A generator object has no manifest, so the actor's 'outputs' has to say
 # this instead. The two transverse position columns are the model's own; the
@@ -54,7 +56,8 @@ def check_output(output_root_path, hits_root_path):
     Reads the actor output and checks that
       1. there are more photon rows than hits,
       2. GlobalTime is positive everywhere,
-      3. SourceHitIndex is the same within each contiguous block of photons.
+      3. every photon carries the GlobalTime of the hit its SourceHitIndex
+         points to, plus the mock's 1 ns.
     Returns True if all checks pass.
     """
     ok = True
@@ -70,6 +73,7 @@ def check_output(output_root_path, hits_root_path):
         tree_name = list(f.keys())[0]
         tree = f[tree_name]
         edep = tree["TotalEnergyDeposit"].array(library="np")
+        hit_time = tree["GlobalTime"].array(library="np")
         n_hits = len(edep)
 
     if n_output == 0:
@@ -94,19 +98,19 @@ def check_output(output_root_path, hits_root_path):
     else:
         print(f"OK: all GlobalTime values are positive (min={time.min():.3e})")
 
-    # photons from the same hit are contiguous and share the same SourceHitIndex
-    if n_output > 1:
-        transitions = np.where(np.diff(src_idx) != 0)[0]
-        # check that within each contiguous block all values are identical
-        block_starts = np.concatenate([[0], transitions + 1])
-        block_ends = np.concatenate([transitions + 1, [n_output]])
-        all_consistent = all(
-            np.all(src_idx[s:e] == src_idx[s]) for s, e in zip(block_starts, block_ends)
-        )
-        if not all_consistent:
-            print("FAIL: SourceHitIndex not consistent within photon groups")
+    # SourceHitIndex counts the hits that deposited energy (single thread, so
+    # it starts at 0), and the mock delays every photon by 1 ns after its hit
+    rows = np.flatnonzero(edep > 0)
+    index = src_idx.astype(np.int64)
+    if n_output and index.max() >= len(rows):
+        print("FAIL: a SourceHitIndex points past the last hit")
+        ok = False
+    elif n_output:
+        expected = hit_time[rows[index]] + 1.0 * g4_units.ns
+        if not np.array_equal(time, expected):
+            print("FAIL: photons do not carry the time of their own hit")
             ok = False
         else:
-            print("OK: SourceHitIndex is consistent within each photon group")
+            print("OK: every photon carries the time of its own hit plus 1 ns")
 
     return ok
