@@ -1194,6 +1194,9 @@ In ``vector`` mode the photons of several hits are pooled into calls of a fixed 
 If another digitizer reads the output, set ``event_wise_pooled = True`` so that the pool is emptied at the end of every event.
 A bundle can also carry an efficiency map, which reduces the number of photons per hit before the model is called. ``efficiency_scale`` multiplies the map.
 
+A model can return the time since the hit (``relative_to_hit``) or only the transport time of the photon since its emission (``relative_to_emission``).
+In the second case, the actor adds a decay time drawn for every photon, with the scintillation time constants of the crystal material.
+
 Instead of a bundle, any object with ``generate_batch(x, y, z, time, n_photons)`` can be used.
 It is called once per hit, and ``outputs`` has to declare its columns.
 

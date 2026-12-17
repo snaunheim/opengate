@@ -150,7 +150,7 @@ Between the points, `interpolation` decides per axis: `"linear"` or `"nearest"`.
 | `component` | only for 3-vectors | `"x"`, `"y"` or `"z"` |
 | `offset` | no | added to the value, in the same unit as the quantity; see `coordinates.offset` for the sign convention |
 | `value` | no | a fixed value instead of a model column, see below |
-| `semantics` | no | currently only needed for time: `"absolute"` (default) or `"relative_to_hit"` |
+| `semantics` | no | only for time: `"absolute"` (default), `"relative_to_hit"` or `"relative_to_emission"`, see below |
 | `derived` | no | `"world_from_module"` or `"from_hit"`: the actor computes or copies this one itself, see below |
 
 #### Units
@@ -164,7 +164,17 @@ Attributes marked with `value` are not a model column and are not considered for
 
 #### Semantics
 
-This field currently only applies to the time attribute and declares whether the generated timestamps are returned as sum of the initial hit timestamp and model's generated values (`relative_to_hit`), or if the return is only the model's generated values (`absolute`).
+`semantics` applies only to time attributes. It tells the actor what the time returned by the model contains:
+
+| value | the model returns | the actor stores |
+|---|---|---|
+| `"absolute"` (default) | the final time | the value as it is |
+| `"relative_to_hit"` | the time since the hit, including the scintillation decay | hit time + model value |
+| `"relative_to_emission"` | the time since the photon was emitted, i.e. only its transport to the sensor | hit time + decay time + model value |
+
+Use `relative_to_hit` for a model trained on scintillation light from electrons or gammas, and `relative_to_emission` for a model trained with an optical photon source. With the wrong value, the decay is counted twice or is missing.
+
+For `relative_to_emission`, the actor draws a separate decay time for every photon. The time constants (`SCINTILLATIONTIMECONSTANT1` to `3`) and their relative yields (`SCINTILLATIONYIELD1` to `3`) are read from `optical_properties_file` for the material of the attached volume. If the material has no time constant, the simulation stops with an error. The scintillation rise time is only used if it is switched on in Geant4; it is off by default.
 
 #### Derived outputs (`derived`)
 
