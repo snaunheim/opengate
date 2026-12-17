@@ -43,6 +43,8 @@ void init_GateDigitizerOpticalGenerativeActor(py::module &m) {
            &GateDigitizerOpticalGenerativeActor::SetGeneratorFunction)
       .def("SetEfficiencyMap",
            &GateDigitizerOpticalGenerativeActor::SetEfficiencyMap)
+      .def("SetScintillationDecay",
+           &GateDigitizerOpticalGenerativeActor::SetScintillationDecay)
 
       .def_readwrite("fScintillationYield",
                      &GateDigitizerOpticalGenerativeActor::fScintillationYield)

@@ -16,6 +16,9 @@ from ..contrib.optical.generative_bundle import (
     DERIVED_FROM_HIT,
     DERIVED_WORLD_FROM_MODULE,
     INPUT_MODE_VECTOR,
+    SEMANTICS_ABSOLUTE,
+    SEMANTICS_RELATIVE_TO_EMISSION,
+    SEMANTICS_RELATIVE_TO_HIT,
     GenerativeModelBundle,
     validate_outputs,
 )
@@ -741,6 +744,15 @@ _DERIVATION_CODES = {
 }
 
 
+# 'semantics' as C++ gets it, must match fSemantics* in
+# GateDigitizerOpticalGenerativeActor.h
+_SEMANTICS_CODES = {
+    SEMANTICS_ABSOLUTE: 0,
+    SEMANTICS_RELATIVE_TO_HIT: 1,
+    SEMANTICS_RELATIVE_TO_EMISSION: 2,
+}
+
+
 class DigitizerOpticalGenerativeActor(
     DigitizerWithRootOutput, g4.GateDigitizerOpticalGenerativeActor
 ):
@@ -766,6 +778,10 @@ class DigitizerOpticalGenerativeActor(
     If the bundle has an efficiency map, the number of photons per hit is reduced with a
     binomial draw before the model is called. For an ONNX bundle, the noise drawn in the
     model is seeded from the GATE seed.
+
+    A time declared with semantics 'relative_to_emission' is only the transport of the
+    photon. The actor then adds the hit time and a decay time drawn for every photon, with
+    the time constants of the scintillator.
 
     Input: a digi collection with TotalEnergyDeposit, PostPositionLocalModule and
     GlobalTime, e.g. from a DigitizerHitsCollectionActor.
@@ -830,7 +846,8 @@ class DigitizerOpticalGenerativeActor(
             / "OpticalProperties.xml",
             {
                 "doc": "Path to the XML file containing optical material properties. Defaults to opengate/data/OpticalProperties.xml. "
-                "SCINTILLATIONYIELD and RESOLUTIONSCALE of the attached volume's material are read from it.",
+                "SCINTILLATIONYIELD and RESOLUTIONSCALE of the attached volume's material are read from it, "
+                "and for a time with semantics 'relative_to_emission' also the scintillation time constants.",
                 "is_input_file": True,
             },
         ),
@@ -851,7 +868,7 @@ class DigitizerOpticalGenerativeActor(
         "_output_components": ([], {"doc": "Internal, see 'outputs'."}),
         "_output_column_indices": ([], {"doc": "Internal, see 'outputs'."}),
         "_output_constants": ([], {"doc": "Internal, see 'outputs'."}),
-        "_output_relative_to_hit": ([], {"doc": "Internal, see 'outputs'."}),
+        "_output_semantics": ([], {"doc": "Internal, see 'outputs'."}),
         "_output_derived": ([], {"doc": "Internal, see 'outputs'."}),
         "_target_batch": (
             0,
@@ -867,6 +884,8 @@ class DigitizerOpticalGenerativeActor(
         # StartSimulationAction; None means "not resolved yet".
         self._scintillation_yield = None
         self._resolution_scale = None
+        # arguments of SetScintillationDecay, None when no output needs it
+        self._scintillation_decay = None
         # the model's length unit in mm, from the bundle's coordinates.unit
         self._coordinate_factor = 1.0
         # Per model column, applied to it before it is handed to C++
@@ -978,8 +997,8 @@ class DigitizerOpticalGenerativeActor(
         self.user_info._output_components = [e["component"] or "" for e in outputs]
         self.user_info._output_column_indices = [e["column_index"] for e in outputs]
         self.user_info._output_constants = [e["constant"] for e in outputs]
-        self.user_info._output_relative_to_hit = [
-            1 if e["relative_to_hit"] else 0 for e in outputs
+        self.user_info._output_semantics = [
+            _SEMANTICS_CODES[e["semantics"]] for e in outputs
         ]
         self.user_info._output_derived = [
             _DERIVATION_CODES[e.get("derived")] for e in outputs
@@ -1088,6 +1107,45 @@ class DigitizerOpticalGenerativeActor(
                 f"of material '{material_name}' is {self._resolution_scale}, "
                 f"it must not be negative."
             )
+        self._scintillation_decay = None
+        emission = _SEMANTICS_CODES[SEMANTICS_RELATIVE_TO_EMISSION]
+        if emission in self.user_info._output_semantics:
+            self._resolve_scintillation_decay(props, material_name)
+
+    def _resolve_scintillation_decay(self, props, material_name):
+        # One component per emission spectrum, as in G4Scintillation. Without
+        # any spectrum, count the time constants.
+        constants = props["constant_properties"]
+        numbers = [
+            i
+            for i in (1, 2, 3)
+            if f"SCINTILLATIONCOMPONENT{i}" in props["vector_properties"]
+        ] or [i for i in (1, 2, 3) if f"SCINTILLATIONTIMECONSTANT{i}" in constants]
+        yields, time_constants, rise_times = [], [], []
+        for i in range(1, max(numbers, default=1) + 1):
+            name = f"SCINTILLATIONTIMECONSTANT{i}"
+            if name not in constants:
+                fatal(
+                    f"DigitizerOpticalGenerativeActor '{self.name}': could not find "
+                    f"{name} for material '{material_name}' in "
+                    f"{self.user_info.optical_properties_file}. It is needed for a "
+                    f"time with semantics '{SEMANTICS_RELATIVE_TO_EMISSION}'."
+                )
+            time_constants.append(constants[name]["property_value"])
+            y = constants.get(f"SCINTILLATIONYIELD{i}")
+            yields.append(float(i == 1) if y is None else y["property_value"])
+            # -1: not given, C++ stops only if the rise time is switched on
+            r = constants.get(f"SCINTILLATIONRISETIME{i}")
+            rise_times.append(-1.0 if r is None else r["property_value"])
+        if min(time_constants) <= 0 or min(yields) < 0 or sum(yields) <= 0:
+            fatal(
+                f"DigitizerOpticalGenerativeActor '{self.name}': material "
+                f"'{material_name}' has the scintillation time constants "
+                f"{time_constants} ns with the relative yields {yields}. The time "
+                f"constants must be positive, the yields must not be negative "
+                f"and not all zero."
+            )
+        self._scintillation_decay = (yields, time_constants, rise_times)
 
     def initialize(self):
         DigitizerBase.initialize(self)
@@ -1223,6 +1281,8 @@ class DigitizerOpticalGenerativeActor(
             self.user_info.generator.load_model(seed=self._onnx_seed())
         self.fScintillationYield = self._scintillation_yield
         self.fResolutionScale = self._resolution_scale
+        if self._scintillation_decay is not None:
+            self.SetScintillationDecay(*self._scintillation_decay)
         if self._efficiency_map is not None:
             self.SetEfficiencyMap(*self._efficiency_map)
         self.SetGeneratorFunction(

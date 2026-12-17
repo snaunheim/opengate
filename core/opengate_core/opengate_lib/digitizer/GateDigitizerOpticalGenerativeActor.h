@@ -77,6 +77,12 @@ public:
                         const std::vector<double> &values,
                         const std::vector<bool> &nearest);
 
+  // One entry per scintillation component, times in ns. A negative rise time
+  // means the material has none.
+  void SetScintillationDecay(const std::vector<double> &yields,
+                             const std::vector<double> &timeConstants,
+                             const std::vector<double> &riseTimes);
+
   // What the generator reads and writes. One set per worker thread, since in
   // MT every thread calls the generator for its own hits.
   struct generatorIO {
@@ -113,8 +119,14 @@ protected:
   std::vector<std::string> fOutputComponents; // "x", "y", "z" or "" (scalar)
   std::vector<int> fOutputColumnIndices;
   std::vector<double> fOutputConstants;
-  // 1 = value is a delay relative to the hit's GlobalTime, 0 = absolute
-  std::vector<int> fOutputRelativeToHit;
+  // what the model's time counts from; for 2 the actor adds the hit time and a
+  // decay time
+  static constexpr int fSemanticsAbsolute = 0;
+  static constexpr int fSemanticsRelativeToHit = 1;
+  static constexpr int fSemanticsRelativeToEmission = 2;
+  std::vector<int> fOutputSemantics;
+  // true if an output is relative to the emission
+  bool fNeedsDecayTime{false};
   // 0=ordinary slot, 1=module-local position transformed back into the world
   // frame, 2=copied from the hit that produced the photon
   static constexpr int fDerivedNone = 0;
@@ -137,7 +149,7 @@ protected:
   struct OutputSource {
     int columnIndex{-1}; // < 0 means "use constant"
     double constant{0.0};
-    bool relativeToHit{false};
+    int semantics{fSemanticsAbsolute};
   };
   struct OutputTarget {
     GateVDigiAttribute *attribute{};
@@ -167,6 +179,13 @@ protected:
   // MODULE_LOCAL_ATTRIBUTE in generative_bundle.py.
   static constexpr const char *fModuleLocalAttributeName =
       "PostPositionLocalModule";
+
+  // see SetScintillationDecay
+  std::vector<double> fDecayYields;
+  std::vector<double> fDecayTimeConstants;
+  std::vector<double> fDecayRiseTimes;
+  // Geant4's option setFiniteRiseTime, off by default
+  bool fFiniteRiseTime{false};
 
   // false if skip_attributes has SourceHitIndex
   bool fWriteSourceHitIndex{true};
@@ -245,6 +264,9 @@ protected:
   // write nRows photons of one pooled hit, reading the model columns from
   // offset onwards.
   void FillPhotons(const PooledHit &hit, long offset, long nRows);
+
+  // time between the hit and the emission of one photon
+  double SampleDecayTime() const;
 
   // checks what the generator returned against the declared schema and
   // against nAsked, and returns the row count.

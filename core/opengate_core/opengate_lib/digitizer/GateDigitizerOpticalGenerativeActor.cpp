@@ -12,6 +12,7 @@
 #include "GateHelpersDigitizer.h"
 #include "GateTDigiAttribute.h"
 #include <CLHEP/Random/RandBinomial.h>
+#include <G4OpticalParameters.hh>
 #include <G4Poisson.hh>
 #include <Randomize.hh>
 #include <algorithm>
@@ -34,7 +35,7 @@ void GateDigitizerOpticalGenerativeActor::InitializeUserInfo(
   fOutputComponents = DictGetVecStr(user_info, "_output_components");
   fOutputColumnIndices = DictGetVecInt(user_info, "_output_column_indices");
   fOutputConstants = DictGetVecDouble(user_info, "_output_constants");
-  fOutputRelativeToHit = DictGetVecInt(user_info, "_output_relative_to_hit");
+  fOutputSemantics = DictGetVecInt(user_info, "_output_semantics");
   fOutputDerived = DictGetVecInt(user_info, "_output_derived");
 
   fTargetBatch = DictGetInt(user_info, "_target_batch");
@@ -48,7 +49,7 @@ void GateDigitizerOpticalGenerativeActor::InitializeUserInfo(
 
   const auto n = fOutputAttributeNames.size();
   if (fOutputComponents.size() != n || fOutputColumnIndices.size() != n ||
-      fOutputConstants.size() != n || fOutputRelativeToHit.size() != n ||
+      fOutputConstants.size() != n || fOutputSemantics.size() != n ||
       fOutputDerived.size() != n) {
     Fatal("GateDigitizerOpticalGenerativeActor: the output schema vectors "
           "have inconsistent lengths.");
@@ -72,6 +73,13 @@ void GateDigitizerOpticalGenerativeActor::InitializeUserInfo(
   for (const auto &name : fFromHitAttributeNames)
     if (name == "PreStepUniqueVolumeID")
       fNeedsVolumeID = true;
+
+  fNeedsDecayTime =
+      std::find(fOutputSemantics.begin(), fOutputSemantics.end(),
+                fSemanticsRelativeToEmission) != fOutputSemantics.end();
+  // makes the rise time command available without G4OpticalPhysics
+  if (fNeedsDecayTime)
+    G4OpticalParameters::Instance();
 }
 
 void GateDigitizerOpticalGenerativeActor::SetGeneratorFunction(
@@ -98,6 +106,19 @@ void GateDigitizerOpticalGenerativeActor::SetEfficiencyMap(
   fEfficiencyValues = values;
   for (size_t i = 0; i < 3; i++)
     fEfficiencyNearest[i] = nearest[i];
+}
+
+void GateDigitizerOpticalGenerativeActor::SetScintillationDecay(
+    const std::vector<double> &yields, const std::vector<double> &timeConstants,
+    const std::vector<double> &riseTimes) {
+  // python checks the values already, this only guards the lookup
+  if (yields.empty() || timeConstants.size() != yields.size() ||
+      riseTimes.size() != yields.size())
+    Fatal("GateDigitizerOpticalGenerativeActor: the scintillation decay needs "
+          "one yield, time constant and rise time per component.");
+  fDecayYields = yields;
+  fDecayTimeConstants = timeConstants;
+  fDecayRiseTimes = riseTimes;
 }
 
 void GateDigitizerOpticalGenerativeActor::StartSimulationAction() {
@@ -149,6 +170,25 @@ void GateDigitizerOpticalGenerativeActor::StartSimulationAction() {
   // rather than on the first hit of the run.
   for (const auto &name : fFromHitAttributeNames)
     CheckRequiredAttribute(fInputDigiCollection, name);
+
+  if (fNeedsDecayTime) {
+    if (fDecayYields.empty())
+      Fatal("GateDigitizerOpticalGenerativeActor: an output is relative to the "
+            "emission, but no scintillation decay was set.");
+    fFiniteRiseTime = G4OpticalParameters::Instance()->GetScintFiniteRiseTime();
+    if (fFiniteRiseTime) {
+      for (size_t i = 0; i < fDecayRiseTimes.size(); i++) {
+        if (fDecayRiseTimes[i] < 0) {
+          std::ostringstream oss;
+          oss << "GateDigitizerOpticalGenerativeActor: the scintillation rise "
+                 "time is switched on in Geant4, but the material has no "
+                 "SCINTILLATIONRISETIME"
+              << i + 1 << ".";
+          Fatal(oss.str());
+        }
+      }
+    }
+  }
 }
 
 void GateDigitizerOpticalGenerativeActor::DigitInitialize(
@@ -194,7 +234,7 @@ void GateDigitizerOpticalGenerativeActor::DigitInitialize(
     OutputSource source;
     source.columnIndex = fOutputColumnIndices[i];
     source.constant = fOutputConstants[i];
-    source.relativeToHit = fOutputRelativeToHit[i] != 0;
+    source.semantics = fOutputSemantics[i];
 
     OutputTarget *target = nullptr;
     for (auto &t : fOutputTargets) {
@@ -457,6 +497,31 @@ GateDigitizerOpticalGenerativeActor::ResolveWorldFromModule(
   return &volumeID->fTouchable.GetTransform(parentIdx);
 }
 
+double GateDigitizerOpticalGenerativeActor::SampleDecayTime() const {
+  // pick a component by its yield, then draw the time as G4Scintillation does
+  size_t c = 0;
+  if (fDecayYields.size() > 1) {
+    double sum = 0;
+    for (const auto y : fDecayYields)
+      sum += y;
+    double u = G4UniformRand() * sum;
+    while (c + 1 < fDecayYields.size() && u >= fDecayYields[c]) {
+      u -= fDecayYields[c];
+      c++;
+    }
+  }
+  const double tau = fDecayTimeConstants[c];
+  const double rise = fFiniteRiseTime ? fDecayRiseTimes[c] : 0.0;
+  if (rise <= 0)
+    return -tau * std::log(G4UniformRand());
+  // as G4Scintillation::sample_time
+  double t;
+  do {
+    t = -tau * std::log(1.0 - G4UniformRand());
+  } while (G4UniformRand() > 1.0 - std::exp(-t / rise));
+  return t;
+}
+
 void GateDigitizerOpticalGenerativeActor::PoolHit(threadLocalT &l,
                                                   long nPhotons,
                                                   double sourceHitIndex) {
@@ -534,7 +599,13 @@ void GateDigitizerOpticalGenerativeActor::FlushBatch(threadLocalT &l, long n) {
 void GateDigitizerOpticalGenerativeActor::FillPhotons(const PooledHit &hit,
                                                       long offset, long nRows) {
   const auto &columns = GetGeneratorIO().columns;
+  // added to a time, indexed by its semantics
+  double timeOffsets[3] = {0.0, hit.hitTime, 0.0};
   for (long i = offset; i < offset + nRows; ++i) {
+    // one decay time per photon
+    if (fNeedsDecayTime)
+      timeOffsets[fSemanticsRelativeToEmission] =
+          hit.hitTime + SampleDecayTime();
     // kept so the world coordinates can be computed from it
     G4ThreeVector moduleLocalPosition;
     for (size_t t = 0; t < fOutputTargets.size(); t++) {
@@ -544,8 +615,6 @@ void GateDigitizerOpticalGenerativeActor::FillPhotons(const PooledHit &hit,
         for (int c = 0; c < 3; c++) {
           const auto &s = target.components[c];
           v[c] = s.columnIndex < 0 ? s.constant : columns[s.columnIndex][i];
-          if (s.relativeToHit)
-            v[c] += hit.hitTime;
         }
         const G4ThreeVector value(v[0], v[1], v[2]);
         if (static_cast<int>(t) == fModuleLocalTargetIndex)
@@ -554,8 +623,7 @@ void GateDigitizerOpticalGenerativeActor::FillPhotons(const PooledHit &hit,
       } else {
         const auto &s = target.scalar;
         double v = s.columnIndex < 0 ? s.constant : columns[s.columnIndex][i];
-        if (s.relativeToHit)
-          v += hit.hitTime;
+        v += timeOffsets[s.semantics];
         target.attribute->FillDValue(v);
       }
     }

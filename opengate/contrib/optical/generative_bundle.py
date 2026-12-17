@@ -43,6 +43,17 @@ FROM_HIT_ATTRIBUTES = ("PreStepUniqueVolumeID", "EventID")
 
 SUPPORTED_DERIVATIONS = (DERIVED_WORLD_FROM_MODULE, DERIVED_FROM_HIT)
 
+# What the model's time counts from. For 'relative_to_emission' the actor adds
+# the decay time.
+SEMANTICS_ABSOLUTE = "absolute"
+SEMANTICS_RELATIVE_TO_HIT = "relative_to_hit"
+SEMANTICS_RELATIVE_TO_EMISSION = "relative_to_emission"
+SUPPORTED_SEMANTICS = (
+    SEMANTICS_ABSOLUTE,
+    SEMANTICS_RELATIVE_TO_HIT,
+    SEMANTICS_RELATIVE_TO_EMISSION,
+)
+
 # how the efficiency map is read between its grid points, per axis
 SUPPORTED_INTERPOLATIONS = ("nearest", "linear")
 
@@ -627,7 +638,7 @@ def validate_outputs(outputs, owner):
                 {
                     "attribute": attribute,
                     "component": None,
-                    "relative_to_hit": False,
+                    "semantics": SEMANTICS_ABSOLUTE,
                     "derived": derived,
                     "column_index": -1,
                     "constant": 0.0,
@@ -676,19 +687,19 @@ def validate_outputs(outputs, owner):
                 f"the GATE frame, so no offset applies to it."
             )
 
-        semantics = entry.get("semantics", "absolute")
-        if semantics not in ("absolute", "relative_to_hit"):
+        semantics = entry.get("semantics", SEMANTICS_ABSOLUTE)
+        if semantics not in SUPPORTED_SEMANTICS:
             fatal(
                 f"{owner}: {where} declares "
-                f"semantics={semantics!r}; expected 'absolute' or "
-                f"'relative_to_hit'."
+                f"semantics={semantics!r}; expected one of "
+                f"{list(SUPPORTED_SEMANTICS)}."
             )
-        if semantics == "relative_to_hit" and "Time" not in attribute:
+        if semantics != SEMANTICS_ABSOLUTE and "Time" not in attribute:
             fatal(
                 f"{owner}: {where} declares "
-                f"semantics='relative_to_hit' on attribute {attribute!r}, "
+                f"semantics={semantics!r} on attribute {attribute!r}, "
                 f"which is not a time. Only a time can be a delay relative to "
-                f"the hit."
+                f"the hit or to the emission."
             )
 
         factor = unit_factor(entry.get("unit"), where, owner)
@@ -696,7 +707,7 @@ def validate_outputs(outputs, owner):
         resolved_entry = {
             "attribute": attribute,
             "component": component if att_type == "3" else None,
-            "relative_to_hit": semantics == "relative_to_hit",
+            "semantics": semantics,
             "derived": None,
         }
         if has_value:
