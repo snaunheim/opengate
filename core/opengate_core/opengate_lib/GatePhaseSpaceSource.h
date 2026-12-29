@@ -37,6 +37,8 @@ public:
 
   void GenerateOnePrimary(G4Event *event, double current_simulation_time);
 
+  void GenerateOneEvent(G4Event *event, double current_simulation_time);
+
   void AddOnePrimaryVertex(G4Event *event, const G4ThreeVector &position,
                            const G4ThreeVector &momentum_direction,
                            double energy, double time, double w);
@@ -62,6 +64,10 @@ public:
   void SetEnergyBatch(const py::array_t<std::float_t> &fEnergy);
 
   void SetWeightBatch(const py::array_t<std::float_t> &fWeight);
+
+  void SetEventIDBatch(const py::array_t<std::int64_t> &fEventID);
+
+  void SetTimeBatch(const py::array_t<double> &fTime);
 
   void SetPositionXBatch(const py::array_t<std::float_t> &fPositionX);
 
@@ -98,6 +104,10 @@ protected:
 
   std::float_t *fEnergy = nullptr;
   std::float_t *fWeight = nullptr;
+
+  // Optional columns, nullptr if not used
+  std::int64_t *fEventID = nullptr;
+  double *fTime = nullptr;
 };
 
 #endif // GatePhaseSpaceSource_h

@@ -97,7 +97,13 @@ void GatePhaseSpaceSource::GeneratePrimaries(G4Event *event,
     GenerateBatchOfParticles();
   }
 
-  if (fGenerateUntilNextPrimary) {
+  if (fEventID != nullptr) {
+    GenerateOneEvent(event, current_simulation_time);
+    // update the number of generated event
+    fRunGeneratedEvents++;
+  }
+
+  else if (fGenerateUntilNextPrimary) {
     int num_primaries = 0;
     while (num_primaries <= 2) {
       // If batch is empty, we generate some particles
@@ -139,6 +145,20 @@ void GatePhaseSpaceSource::GeneratePrimaries(G4Event *event,
   }
 }
 
+void GatePhaseSpaceSource::GenerateOneEvent(G4Event *event,
+                                            double current_simulation_time) {
+  if (fCurrentIndex >= fCurrentBatchSize)
+    GenerateBatchOfParticles();
+
+  // A batch always ends with a complete event (see the Python side)
+  const auto event_id = fEventID[fCurrentIndex];
+  while (fCurrentIndex < fCurrentBatchSize &&
+         fEventID[fCurrentIndex] == event_id) {
+    GenerateOnePrimary(event, current_simulation_time);
+    fCurrentIndex++;
+  }
+}
+
 G4ParticleMomentum GatePhaseSpaceSource::GenerateRandomDirection() {
   G4double cosTheta = 2.0 * G4UniformRand() - 1.0;
   G4double sinTheta = std::sqrt(1.0 - cosTheta * cosTheta);
@@ -168,7 +188,10 @@ void GatePhaseSpaceSource::GenerateOnePrimary(G4Event *event,
   auto energy = fEnergy[fCurrentIndex];
   auto weight = fWeight[fCurrentIndex];
 
-  // FIXME auto time = fTime[fCurrentIndex];
+  // the time in the file is relative to the start of the event
+  auto time = current_simulation_time;
+  if (fTime != nullptr)
+    time += fTime[fCurrentIndex];
 
   // transform according to mother
   if (!fGlobalFag) {
@@ -177,8 +200,7 @@ void GatePhaseSpaceSource::GenerateOnePrimary(G4Event *event,
     direction = fGlobalRotation * direction;
   }
   // Create the final vertex
-  AddOnePrimaryVertex(event, position, direction, energy,
-                      current_simulation_time, weight);
+  AddOnePrimaryVertex(event, position, direction, energy, time, weight);
 }
 
 void GatePhaseSpaceSource::AddOnePrimaryVertex(G4Event *event,
@@ -217,7 +239,10 @@ void GatePhaseSpaceSource::AddOnePrimaryVertex(G4Event *event,
   vertex->SetPrimary(particle);
   event->AddPrimaryVertex(vertex);
   // weights
-  event->GetPrimaryVertex(0)->SetWeight(w);
+  if (fEventID != nullptr)
+    vertex->SetWeight(w);
+  else
+    event->GetPrimaryVertex(0)->SetWeight(w);
   if (fVerbose) {
     std::cout << "Particle PDGCode: " << fParticleDefinition->GetPDGEncoding()
               << " Energy: " << energy << " Weight: " << w
@@ -240,6 +265,15 @@ void GatePhaseSpaceSource::SetEnergyBatch(
 void GatePhaseSpaceSource::SetWeightBatch(
     const py::array_t<std::float_t> &fWeight) {
   this->fWeight = PyBindGetVector(fWeight);
+}
+
+void GatePhaseSpaceSource::SetEventIDBatch(
+    const py::array_t<std::int64_t> &fEventID) {
+  this->fEventID = PyBindGetVector<std::int64_t>(fEventID);
+}
+
+void GatePhaseSpaceSource::SetTimeBatch(const py::array_t<double> &fTime) {
+  this->fTime = PyBindGetVector<double>(fTime);
 }
 
 void GatePhaseSpaceSource::SetPositionXBatch(

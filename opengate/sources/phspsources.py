@@ -39,6 +39,8 @@ class PhaseSpaceSourceGenerator:
         self.pdg = None
         self.name = None
         self.weight = None
+        self.event_id = None
+        self.time = None
 
     def initialize(self, phsp_source):
         self.phsp_source = phsp_source
@@ -78,6 +80,50 @@ class PhaseSpaceSourceGenerator:
 
         # initialize counters
         self.cycle_count = 0
+
+        if self.phsp_source.event_id_key:
+            self.check_event_id()
+
+    def read_event_id(self, start, stop):
+        key = self.phsp_source.event_id_key
+        return self.root_file[key].array(
+            entry_start=start, entry_stop=stop, library="np"
+        )
+
+    def check_event_id(self):
+        key = self.phsp_source.event_id_key
+        if key not in self.root_file.keys():
+            fatal(
+                f"PhaseSpaceSource '{self.name}': event_id_key '{key}' not found. "
+                f"Available: {self.root_file.keys()}"
+            )
+        # the row before entry_start and entry_start itself
+        first = max(self.current_index - 1, 0)
+        event_id = self.read_event_id(first, self.current_index + 1)
+        if not np.issubdtype(event_id.dtype, np.integer):
+            fatal(
+                f"PhaseSpaceSource '{self.name}': event_id_key '{key}' must be a "
+                f"column of integers, but it is {event_id.dtype}"
+            )
+        if self.current_index > 0 and event_id[0] == event_id[1]:
+            fatal(
+                f"PhaseSpaceSource '{self.name}': entry_start = {self.current_index} "
+                f"is in the middle of event {event_id[1]}. "
+                f"It must be the first row of an event"
+            )
+
+    def extend_to_end_of_event(self, batch_size):
+        """Enlarge the batch until its last event is complete."""
+        stop = self.current_index + batch_size
+        while stop < self.num_entries:
+            event_id = self.read_event_id(
+                stop - 1, min(stop + self.phsp_source.batch_size, self.num_entries)
+            )
+            next_event = np.flatnonzero(event_id != event_id[0])
+            if len(next_event) > 0:
+                return stop - 1 + int(next_event[0]) - self.current_index
+            stop += len(event_id) - 1
+        return stop - self.current_index
 
     def get_entry_start(self, entry_start):
         if not g4.IsMultithreadedApplication():
@@ -132,6 +178,8 @@ class PhaseSpaceSourceGenerator:
 
         # --- 2. Calculate Batch Size ---
         requested_batch_size = self.phsp_source.batch_size
+        if self.phsp_source.event_id_key:
+            requested_batch_size = self.extend_to_end_of_event(requested_batch_size)
 
         if self.current_index + requested_batch_size >= self.num_entries:
             requested_batch_size = self.num_entries - self.current_index
@@ -217,6 +265,18 @@ class PhaseSpaceSourceGenerator:
         if not self.phsp_source.particle:
             self.pdg = get_data(self.phsp_source.PDGCode_key, np.int32)
 
+        # Event number and start time (optional)
+        if self.phsp_source.event_id_key:
+            self.event_id = get_data(self.phsp_source.event_id_key, np.int64)
+        if self.phsp_source.time_key:
+            self.time = get_data(self.phsp_source.time_key, np.float64)
+            if not np.all(np.isfinite(self.time) & (self.time >= 0)):
+                fatal(
+                    f"PhaseSpaceSource '{self.name}': the times in "
+                    f"'{self.phsp_source.time_key}' must be >= 0, "
+                    f"they are relative to the start of the event"
+                )
+
         # --- 6. Transforms (Modify SELF) ---
         if self.phsp_source.translate_position:
             self.pos_x += float(self.phsp_source.position.translation[0])
@@ -247,6 +307,10 @@ class PhaseSpaceSourceGenerator:
 
         if self.pdg is not None:
             g4_source.SetPDGCodeBatch(self.pdg)
+        if self.event_id is not None:
+            g4_source.SetEventIDBatch(self.event_id)
+        if self.time is not None:
+            g4_source.SetTimeBatch(self.time)
 
         return actual_size
 
@@ -259,7 +323,9 @@ class PhaseSpaceSource(SourceBase):
     If "global flag" is True, the position/direction are global, ie in the world coordinate system.
     If it is False, it uses the coordinate system of the volume it is attached to.
 
-    The Time in the phsp is not implemented (yet)
+    By default, every row of the phsp is one event and starts at the event time.
+    Use event_id_key to put several rows in one event, and time_key to give every
+    particle its own start time.
     """
 
     # hints for IDE
@@ -282,6 +348,8 @@ class PhaseSpaceSource(SourceBase):
     energy_key: str
     weight_key: str
     PDGCode_key: str
+    event_id_key: str
+    time_key: str
     generate_until_next_primary: bool
     primary_lower_energy_threshold: float
     primary_PDGCode: int
@@ -450,6 +518,21 @@ class PhaseSpaceSource(SourceBase):
                 "see https://pdg.lbl.gov/2007/reviews/montecarlorpp.pdf",
             },
         ),
+        "event_id_key": (
+            None,
+            {
+                "doc": "Key in the phsp that contains the event number (integer). Consecutive rows "
+                "with the same number are one event. If None, every row is one event. "
+                "Not available with multithreading.",
+            },
+        ),
+        "time_key": (
+            None,
+            {
+                "doc": "Key in the phsp that contains the start time of the particle, relative to the "
+                "start of the event. If None, all particles start at the event time.",
+            },
+        ),
         "generate_until_next_primary": (
             False,
             {
@@ -498,6 +581,21 @@ class PhaseSpaceSource(SourceBase):
             self.particle_generators[k] = Box({"cycle_count": pg.cycle_count})
         state_dict = super().__getstate__()
         return state_dict
+
+    def resolve_and_validate_config(self, run_timing_intervals, context=None):
+        super().resolve_and_validate_config(run_timing_intervals, context=context)
+        if not self.event_id_key:
+            return
+        if self.simulation.multithreaded:
+            fatal(
+                f"PhaseSpaceSource '{self.name}': event_id_key does not work with "
+                f"multithreading. Set number_of_threads to 1"
+            )
+        if self.generate_until_next_primary:
+            fatal(
+                f"PhaseSpaceSource '{self.name}': use either event_id_key or "
+                f"generate_until_next_primary, not both"
+            )
 
     def create_g4_source(self):
         return g4.GatePhaseSpaceSource()

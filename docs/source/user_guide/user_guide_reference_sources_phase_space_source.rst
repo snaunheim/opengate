@@ -41,6 +41,34 @@ This macro works in single-threaded mode. To enable multithreading, the `entry_s
 
 If any of the provided `entry_start` indices exceed the size of the Phase Space file, the index will be adjusted automatically using the modulo operator relative to the file size.
 
+Several particles in one event
+------------------------------
+
+By default, every row of the file is one event. With `event_id_key`, consecutive rows with the same event number are generated in the same event. The particles can be of different types. With `time_key`, every particle gets its own start time, relative to the start of the event.
+
+.. code:: python
+
+   source.event_id_key = "EventID"
+   source.time_key = "TimeFromBeginOfEvent"
+
+For example, these rows give two events with two particles each. Times are in ns and energies in MeV.
+
+=========  =========  =============  ====================
+EventID    PDGCode    KineticEnergy  TimeFromBeginOfEvent
+=========  =========  =============  ====================
+0          11         0.051          0
+0          11         0.460          0.022
+1          11         0.2555         0
+1          22         0.2555         0.003
+=========  =========  =============  ====================
+
+- `number_of_primaries` and `activity` count events, not rows.
+- The event number must be an integer, and the rows of an event must follow each other. The simulation numbers its events itself.
+- `entry_start` is a row, not an event. It must be the first row of an event.
+- `event_id_key` does not work with multithreading, and not together with `generate_until_next_primary`.
+- Times must not be negative. They get less precise for late events, about 0.1 ps after 1000 s.
+- The actor attribute `TimeFromBeginOfEvent` is relative to the first particle of the event.
+
 Reference
 ---------
 

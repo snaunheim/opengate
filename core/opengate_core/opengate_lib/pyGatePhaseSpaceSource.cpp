@@ -19,6 +19,8 @@ void init_GatePhaseSpaceSource(py::module &m) {
       .def("SetEnergyBatch", &GatePhaseSpaceSource::SetEnergyBatch)
       .def("SetWeightBatch", &GatePhaseSpaceSource::SetWeightBatch)
       .def("SetPDGCodeBatch", &GatePhaseSpaceSource::SetPDGCodeBatch)
+      .def("SetEventIDBatch", &GatePhaseSpaceSource::SetEventIDBatch)
+      .def("SetTimeBatch", &GatePhaseSpaceSource::SetTimeBatch)
 
       .def("SetPositionXBatch", &GatePhaseSpaceSource::SetPositionXBatch)
       .def("SetPositionYBatch", &GatePhaseSpaceSource::SetPositionYBatch)
